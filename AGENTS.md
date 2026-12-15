@@ -40,6 +40,7 @@ rag/eval_retrieval.py benchmark de la recherche seule
 rag/pipeline.py       RAG de bout en bout, latence par étape + qualité
 slurm/                scripts FT3 (installation, jobs)
 results/              résultats bruts (JSONL, JSON de vllm bench)
+rag/summarize.py      résumé des résultats bruts (médiane des runs) : python -m rag.summarize
 logs/                 sorties des jobs SLURM gardées comme preuves
 ```
 

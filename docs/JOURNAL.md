@@ -104,6 +104,41 @@ TTFT p99 pour les trois : ~870 ms à 16 utilisateurs, ~1,6 s à 32, ~3,3 s à 64
 - Conclusion : à mémoire comparable, le MoE est **4× plus rapide en charge** et meilleur en
   qualité que le dense de même génération. C'est l'argument principal pour le MoE.
 
+### SGLang 0.5.10 contre vLLM 0.19.1 (même client, mêmes graines)
+
+MoE INT4 : SGLang calcule en FP16 (obligatoire, voir problèmes), vLLM en BF16.
+9B : BF16 dans les deux moteurs, comparaison propre.
+
+| Utilisateurs | MoE · vLLM | MoE · SGLang | 9B · vLLM | 9B · SGLang |
+|---|---|---|---|---|
+| 1 | 111 · 7,5 ms | 111 · 7,7 ms | 67 · 13,9 ms | 62 · 15,0 ms |
+| 4 | 293 · 9,5 ms | 311 · 9,2 ms | 219 · 14,3 ms | 210 · 15,1 ms |
+| 16 | 634 · 20,3 ms | 661 · 15,7 ms | 519 · 24,6 ms | 511 · 20,0 ms |
+| 32 | 782 · 34,3 ms | 769 · 20,8 ms | 656 · 40,0 ms | 661 · 32,0 ms |
+| 64 | **846** · 68,5 ms | 780 · **20,9 ms** | **724** · 79,0 ms | 617 · 47,4 ms |
+
+(tokens/s · TPOT p50, médiane de 3 runs.) TTFT p50 à 64 utilisateurs : vLLM ~0,5–0,6 s,
+SGLang 2,5 s (9B) et 4,3 s (MoE).
+
+- À 1 utilisateur, les deux moteurs se valent.
+- Jusqu'à 16 utilisateurs, SGLang fait un peu mieux (TPOT plus bas, débit égal ou +4 %).
+- Au-delà, **politiques différentes** : SGLang garde un TPOT bas mais fait attendre les
+  requêtes (TTFT qui explose), vLLM accepte tout le monde et laisse monter le TPOT.
+  Dans le log SGLang du MoE, jamais plus de 25 requêtes en cours. Hypothèse : nombre de
+  places réservées pour l'état de l'attention linéaire. À vérifier.
+- Qualité identique (MoE : EM/F1 68,2 / 78,8 sur SGLang ; le FP16 ne dégrade rien).
+- **À expliquer** : dans le pipeline RAG (endpoint chat, streaming), le TTFT SGLang est
+  ~245 ms pour les deux modèles, contre 70–90 ms dans `vllm bench` (endpoint completions).
+  Surcoût fixe ~170 ms côté endpoint chat de SGLang, pas côté GPU.
+
+### FAISS, relance avec 32 threads (job 12638913, hors délai avant le dernier cas)
+
+- Les chiffres CPU sont **inchangés** avec 32 threads OpenMP (Flat 1M : 123 ms par requête,
+  25 requêtes/s en lot). Mon hypothèse « 1 seul thread » était fausse ; cause encore
+  inconnue (BLAS du paquet faiss-gpu ?). Ne pas conclure sur le CPU en lot sans vérifier.
+- IVF-PQ à 1M sur CPU : 0,74 ms par requête, Recall@1 0,548 (comme à 100k).
+- Reste IVF-PQ à 1M sur GPU (le job a manqué de temps : construction de l'index longue).
+
 ### Ce qu'on en retient
 
 - **Effet du moteur** : même 7B, transformers 22,2 ms/token → vLLM 12,6 ms/token.
@@ -124,17 +159,16 @@ TTFT p99 pour les trois : ~870 ms à 16 utilisateurs, ~1,6 s à 32, ~3,3 s à 64
 ### En cours / à faire
 
 - [en cours] FAISS : 1er run dans `results/faiss_scaling_run1.jsonl` (GPU valides, CPU
-  suspects : 1 seul thread). Relance 100k / 1M avec tous les CPU (job 12638913).
+  suspects : 1 seul thread). Relance faite avec 32 threads : 11 cas sur 12 mesurés, manque IVF-PQ 1M GPU.
   GPU : Flat à 1M = 5 ms par requête contre 120 ms sur CPU (1 thread) ; IVF-PQ à 100k
   = 0,24 ms mais Recall@1 0,548 au lieu de 0,686.
 - [fait] Qwen3.5-9B BF16 et Qwen3.5-27B INT4.
-- [en cours] SGLang 0.5.10 : MoE INT4 en FP16 (job 12639085) et 9B BF16 (job 12639164).
-  Attention : si le MoE passe, SGLang calcule en FP16 et vLLM en BF16.
+- [fait] SGLang 0.5.10 : MoE INT4 (FP16) et 9B BF16.
 - [à faire] llama.cpp (compilation CUDA 12.8 sur FT3, GGUF du MoE).
 - [à faire] Nsight Systems sur le prefill du MoE, analyse roofline.
 - [à faire] Cache de préfixe et reranker (latence contre qualité).
 - [à faire] GPU d'une autre architecture (pas disponible sur FT3).
-- [à faire] Rapport, figures générées par script depuis `results/`.
+- [à faire] Rapport, figures générées par script depuis `results/` (`python -m rag.summarize` résume déjà tout).
 
 Présentation roadmap (point d'avancement) : https://claude.ai/artifact/5R9AUsEVskDsAdLKoeVNXc
 (privée par défaut, la partager depuis la page).
