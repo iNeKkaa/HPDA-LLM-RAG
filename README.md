@@ -55,8 +55,9 @@ variant.
   compute-vs-memory analysis. Only 10 of its 40 layers use full attention
   (the others are linear attention), so the KV cache is small.
 - **Dense references, same generation: `Qwen/Qwen3.5-9B`** (similar size to a
-  7B, BF16 on 1 GPU) and **`Qwen/Qwen3.5-27B-GPTQ-Int4`** (about the same memory
-  as the MoE in INT4). Same family and tokenizer as the MoE, so a quality or
+  7B, BF16 on 1 GPU) and **`Qwen/Qwen3.5-27B-GPTQ-Int4`** (only the MLP layers
+  are INT4, attention stays BF16: 26.6 GiB on the GPU, more than the MoE INT4;
+  needs `--language-model-only --max-num-seqs 64` to fit on a 40 GB A100). Same family and tokenizer as the MoE, so a quality or
   speed gap comes from the architecture (dense vs MoE), not from a newer model.
 - **`Qwen/Qwen2.5-7B-Instruct`**: naive HF baseline, and the same model in
   transformers vs vLLM isolates the effect of the serving engine.
