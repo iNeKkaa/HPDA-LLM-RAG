@@ -63,6 +63,9 @@ python -m rag.pipeline --backend api --llm "$MODEL" \
 
 # 2. Load test. Input/output lengths match the RAG prompts (~3 passages + question,
 #    about 700 tokens, short answers); ignore-eos keeps the output length fixed.
+# Do not run the load test against a dead server (it would save empty results)
+if ! kill -0 $SERVER_PID 2>/dev/null; then echo "vLLM server died during the RAG run"; exit 1; fi
+
 BENCH="vllm bench serve --model $MODEL --port $PORT --dataset-name random
        --random-input-len 700 --random-output-len 64 --ignore-eos"
 
