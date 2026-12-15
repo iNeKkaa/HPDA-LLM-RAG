@@ -10,7 +10,7 @@
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=32  # FT3 rule: 32 CPUs per GPU
 #SBATCH --mem=64G
-#SBATCH --time=00:45:00
+#SBATCH --time=01:00:00
 #SBATCH --output=logs/sglang_%j.out
 #SBATCH --error=logs/sglang_%j.err
 
@@ -21,6 +21,9 @@ PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
 module load python/3.10.8
+# SGLang compiles some kernels at start-up (JIT, C++20): it needs a recent nvcc,
+# the default one on FT3 is CUDA 11.2.
+module load cuda/12.8.0
 export HF_HOME="$STORE/hf_cache"
 # JIT kernel caches (flashinfer, triton...) out of the small HOME and the per-job TMPDIR
 export XDG_CACHE_HOME="$STORE/xdg_cache"
