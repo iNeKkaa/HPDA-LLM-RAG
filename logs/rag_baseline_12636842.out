@@ -1,0 +1,89 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12636842. Previous errors about TMPDIR can be discarded
+Node: c210-4 | Job: 12636842 | Tue Dec 15 01:34:11 PM CET 2026
+Tue Dec 15 13:34:11 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-PCIE-40GB          On  |   00000000:17:00.0 Off |                    0 |
+| N/A   38C    P0             36W /  250W |       0MiB /  40960MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+{
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "index": "flat",
+  "gpu_index": false,
+  "fp16": true,
+  "n_passages": 2067,
+  "n_queries": 1000,
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "index_build_s": 1.8152687419205904,
+  "recall@1": 0.686,
+  "recall@5": 0.892,
+  "recall@10": 0.938,
+  "mrr@10": 0.7754785714285715,
+  "embed_p50_ms": 8.674524258822203,
+  "embed_p95_ms": 8.761676168069243,
+  "search_p50_ms": 0.22840360179543495,
+  "search_p95_ms": 0.2359558828175068,
+  "gpu_mem_mb": 638.30908203125
+}
+{
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "index": "flat",
+  "gpu_index": true,
+  "fp16": true,
+  "n_passages": 2067,
+  "n_queries": 1000,
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "index_build_s": 1.407303144223988,
+  "recall@1": 0.686,
+  "recall@5": 0.892,
+  "recall@10": 0.938,
+  "mrr@10": 0.7754785714285715,
+  "embed_p50_ms": 8.593799080699682,
+  "embed_p95_ms": 8.67860745638609,
+  "search_p50_ms": 0.1642359420657158,
+  "search_p95_ms": 0.17349119298160076,
+  "gpu_mem_mb": 638.30908203125
+}
+{
+  "tag": "hf-7b-bf16",
+  "backend": "hf",
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "llm": "Qwen/Qwen2.5-7B-Instruct",
+  "top_k": 3,
+  "n": 195,
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "embed_p50_ms": 8.66974238306284,
+  "embed_p95_ms": 8.88072308152914,
+  "embed_p99_ms": 8.95757183432579,
+  "search_p50_ms": 0.2217330038547516,
+  "search_p95_ms": 0.22879363968968391,
+  "search_p99_ms": 0.22968843579292297,
+  "ttft_p50_ms": 53.591630421578884,
+  "ttft_p95_ms": 69.5145711302757,
+  "ttft_p99_ms": 87.39513091742992,
+  "tpot_p50_ms": 22.231811191886663,
+  "tpot_p95_ms": 22.386272344738245,
+  "tpot_p99_ms": 22.506894124671817,
+  "e2e_p50_ms": 143.2323819026351,
+  "e2e_p95_ms": 485.55461037904,
+  "e2e_p99_ms": 579.5328412763778,
+  "prompt_tokens_mean": 560.3230769230769,
+  "recall@3": 0.8717948717948718,
+  "em": 64.61538461538461,
+  "f1": 74.5226282189845,
+  "gpu_mem_mb": 15054.90869140625
+}
