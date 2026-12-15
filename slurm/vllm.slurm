@@ -10,7 +10,7 @@
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=64G
-#SBATCH --time=01:30:00
+#SBATCH --time=00:30:00
 #SBATCH --output=logs/vllm_%j.out
 #SBATCH --error=logs/vllm_%j.err
 
@@ -36,6 +36,8 @@ vllm serve "$MODEL" --port "$PORT" \
     --gpu-memory-utilization 0.85 \
     --max-model-len 8192 &
 SERVER_PID=$!
+# Stop the server whatever happens (end of script, client crash, scancel)
+trap 'kill $SERVER_PID 2>/dev/null' EXIT
 
 # Wait until the server answers (model loading can take a few minutes)
 until curl -s "localhost:$PORT/health" > /dev/null; do
@@ -59,4 +61,3 @@ for C in 1 4 16 32 64; do
         --result-filename "${TAG}_c${C}.json"
 done
 
-kill $SERVER_PID
