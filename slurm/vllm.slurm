@@ -23,6 +23,12 @@ module purge
 module load python/3.10.8
 source "$STORE/rag_venv/bin/activate"
 export HF_HOME="$STORE/hf_cache"
+# Compilation caches in $STORE: by default torch puts them in the job's TMPDIR
+# (/scratch/<jobid>), which the next job cannot access, so the reused vLLM
+# cache crashes. $STORE also avoids the small HOME quota.
+export VLLM_CACHE_ROOT="$STORE/vllm_cache"
+export TORCHINDUCTOR_CACHE_DIR="$STORE/torchinductor_cache"
+export TRITON_CACHE_DIR="$STORE/triton_cache"
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p results/bench
 
