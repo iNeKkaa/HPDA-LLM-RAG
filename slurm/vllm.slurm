@@ -63,12 +63,15 @@ BENCH="vllm bench serve --model $MODEL --port $PORT --dataset-name random
        --random-input-len 700 --random-output-len 64 --ignore-eos"
 
 # Warm-up, not saved: the first loaded requests trigger lazy initialisations
-$BENCH --num-prompts 64 --max-concurrency 16
+$BENCH --num-prompts 64 --max-concurrency 16 --seed 999
+
+# Each run uses its own seed: with the same seed every run sends the same
+# random prompts, which vLLM's prefix cache has already seen (TTFT too low).
 
 # 3 repetitions of each concurrency level, to check that results are stable
 for REP in 1 2 3; do
     for C in 1 4 16 32 64; do
-        $BENCH --num-prompts $((C * 8)) --max-concurrency "$C" \
+        $BENCH --num-prompts $((C * 8)) --max-concurrency "$C" --seed $((REP * 100 + C)) \
             --save-result --result-dir results/bench \
             --result-filename "${TAG}_c${C}_r${REP}.json"
     done
