@@ -38,13 +38,30 @@ variant.
 | Embedding | bge-small vs bge-base, FP32 / FP16 / INT8 (ONNX Runtime) |
 | Vector search | FAISS CPU vs FAISS GPU, Flat vs IVF-PQ, cuVS CAGRA |
 | Reranker | none vs bge-reranker-base |
-| LLM | Qwen2.5-7B-Instruct BF16 vs AWQ/GPTQ INT4 vs W8A8 INT8 |
+| LLM (main) | Qwen3.5-35B-A3B (MoE, ~3B active): GPTQ-Int4 on 1 A100, FP8 on 2 A100 (TP=2) |
+| LLM (dense reference) | Qwen2.5-7B-Instruct BF16 / INT4 |
 | Serving engine | HF transformers (baseline), vLLM, SGLang, llama.cpp |
 | Engine mechanisms | continuous batching, paged KV cache, prefix caching |
 | Hardware | A100-PCIE-40GB (FT3) vs a second architecture |
 | Profiling | Nsight Systems, PyTorch Profiler, roofline analysis |
 
-Note: Ampere (A100) has INT8/BF16 Tensor Cores but no native FP8 (Ada/Hopper+).
+## Model choice
+
+- **Main: `Qwen/Qwen3.5-35B-A3B`**, a Mixture-of-Experts (256 experts, 8 active
+  per token, ~3B active parameters). Memory-wise it is a 35B model (72 GB in
+  BF16, does not fit one A100-40GB), but each decoded token only reads the
+  active experts, like a ~3B model. With batching, different tokens use
+  different experts, so more weights are read: good case for the
+  compute-vs-memory analysis. Only 10 of its 40 layers use full attention
+  (the others are linear attention), so the KV cache is small.
+- **Dense reference: `Qwen/Qwen2.5-7B-Instruct`**, also used for the naive HF baseline.
+- Official quantized checkpoints exist (GPTQ-Int4, FP8), Apache 2.0, no gated access.
+
+## Hardware / software constraints
+
+- FT3: NVIDIA A100-PCIE-40GB only (Ampere). INT8/BF16 Tensor Cores, **no native FP8**:
+  vLLM runs FP8 checkpoints as weight-only FP8 (W8A16) on Ampere.
+- Driver 570 = CUDA <= 12.8, so vLLM is pinned to 0.19.1 (last CUDA 12.8 build).
 
 ## Layout
 
@@ -64,6 +81,7 @@ report/               report sources
 ## Running on FT3
 
 ```bash
-./slurm/setup_env.sh          # once
-sbatch slurm/baseline.slurm
+./slurm/setup_env.sh                                   # once
+sbatch slurm/baseline.slurm                            # retrieval + HF baseline
+sbatch --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4,TAG=vllm-moe-int4 slurm/vllm.slurm
 ```

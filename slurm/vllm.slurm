@@ -1,0 +1,62 @@
+#!/bin/bash
+# Serve one model with vLLM on the allocated GPU(s), then run on it:
+#   1. the RAG pipeline (batch 1): per-stage latency + quality
+#   2. vllm bench serve: throughput / latency vs number of concurrent users
+#
+# Usage (variables choose the variant):
+#   sbatch --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4,TAG=vllm-moe-int4 slurm/vllm.slurm
+#   sbatch --gres=gpu:a100:2 --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-FP8,TP=2,TAG=vllm-moe-fp8-tp2 slurm/vllm.slurm
+#SBATCH --job-name=rag_vllm
+#SBATCH --gres=gpu:a100:1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=64G
+#SBATCH --time=01:30:00
+#SBATCH --output=logs/vllm_%j.out
+#SBATCH --error=logs/vllm_%j.err
+
+MODEL=${MODEL:-Qwen/Qwen3.5-35B-A3B-GPTQ-Int4}
+TP=${TP:-1}
+TAG=${TAG:-vllm}
+PORT=$((20000 + SLURM_JOB_ID % 10000))
+
+module purge
+module load python/3.10.8
+source "$STORE/rag_venv/bin/activate"
+export HF_HOME="$STORE/hf_cache"
+cd "$SLURM_SUBMIT_DIR"
+mkdir -p results/bench
+
+echo "Node: $(hostname) | Job: $SLURM_JOB_ID | Model: $MODEL | TP: $TP | $(date)"
+nvidia-smi
+
+# The LLM server shares the GPU with the embedding model and the FAISS index:
+# leave ~15% of the memory for them.
+vllm serve "$MODEL" --port "$PORT" \
+    --tensor-parallel-size "$TP" \
+    --gpu-memory-utilization 0.85 \
+    --max-model-len 8192 &
+SERVER_PID=$!
+
+# Wait until the server answers (model loading can take a few minutes)
+until curl -s "localhost:$PORT/health" > /dev/null; do
+    if ! kill -0 $SERVER_PID 2>/dev/null; then echo "vLLM server died"; exit 1; fi
+    sleep 10
+done
+echo "Server ready: $(date)"
+nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv
+
+# 1. RAG pipeline, one request at a time
+python -m rag.pipeline --backend api --llm "$MODEL" \
+    --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG"
+
+# 2. Load test. Input/output lengths match the RAG prompts (~3 passages + question
+#    ≈ 700 tokens, short answers); ignore-eos keeps the output length fixed.
+for C in 1 4 16 32 64; do
+    vllm bench serve --model "$MODEL" --port "$PORT" \
+        --dataset-name random --random-input-len 700 --random-output-len 64 \
+        --ignore-eos --num-prompts $((C * 8)) --max-concurrency "$C" \
+        --save-result --result-dir results/bench \
+        --result-filename "${TAG}_c${C}.json"
+done
+
+kill $SERVER_PID

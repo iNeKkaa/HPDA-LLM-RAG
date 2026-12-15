@@ -1,4 +1,4 @@
-"""End-to-end RAG baseline (batch 1) with the latency of each stage:
+"""End-to-end RAG benchmark (batch 1) with the latency of each stage:
 
   question -> embedding -> vector search -> prefill (TTFT) -> decode (TPOT)
 
@@ -6,8 +6,13 @@ Also measures quality, to check later that optimisations do not degrade it:
   - recall@k: was the gold passage given to the LLM?
   - EM / F1:  is the generated answer correct?
 
-Example:
-  python -m rag.pipeline --top-k 3 --n-questions 200 --tag hf-bf16
+Two backends for the LLM:
+  hf   plain Hugging Face transformers in this process (naive baseline)
+  api  an OpenAI-compatible server already running (vLLM, SGLang, llama.cpp)
+
+Examples:
+  python -m rag.pipeline --backend hf --llm Qwen/Qwen2.5-7B-Instruct --tag hf-7b-bf16
+  python -m rag.pipeline --backend api --llm Qwen/Qwen3.5-35B-A3B-GPTQ-Int4 --tag vllm-moe-int4
 """
 import argparse
 import json
@@ -17,15 +22,17 @@ import numpy as np
 import torch
 
 from rag.data import load_squad_rag
-from rag.generator_hf import HFGenerator
 from rag.metrics import exact_match, f1, recall_at_k
+from rag.prompt import build_messages
 from rag.retriever import Retriever
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--embed", default="BAAI/bge-small-en-v1.5")
+    p.add_argument("--backend", default="hf", choices=["hf", "api"])
     p.add_argument("--llm", default="Qwen/Qwen2.5-7B-Instruct")
+    p.add_argument("--api-url", default="http://localhost:8000/v1")
     p.add_argument("--gpu-index", action="store_true")
     p.add_argument("--top-k", type=int, default=3, help="passages given to the LLM")
     p.add_argument("--n-questions", type=int, default=200)
@@ -38,7 +45,12 @@ def main():
     passages, queries = load_squad_rag(args.n_questions)
     retriever = Retriever(args.embed, gpu_index=args.gpu_index)
     retriever.build(passages)
-    generator = HFGenerator(args.llm)
+    if args.backend == "hf":
+        from rag.generator_hf import HFGenerator
+        generator = HFGenerator(args.llm)
+    else:
+        from rag.generator_api import APIGenerator
+        generator = APIGenerator(args.llm, args.api_url)
 
     rows = []
     for i, q in enumerate(queries):
@@ -55,8 +67,13 @@ def main():
         search_s = time.perf_counter() - t
 
         # 3. + 4. Prefill and decode (timed inside the generator)
-        prompt = generator.build_prompt(q["question"], [passages[j] for j in ids])
-        gen = generator.generate(prompt, args.max_new_tokens)
+        contexts = [passages[j] for j in ids]
+        if args.backend == "hf":
+            gen = generator.generate(generator.build_prompt(q["question"], contexts),
+                                     args.max_new_tokens)
+        else:
+            gen = generator.generate(build_messages(q["question"], contexts),
+                                     args.max_new_tokens)
 
         # The first requests include CUDA init / kernel selection: skip them
         if i < args.warmup:
@@ -74,7 +91,7 @@ def main():
             "f1": f1(gen["text"], q["answers"]),
         })
 
-    result = {"tag": args.tag, "embed_model": args.embed, "llm": args.llm,
+    result = {"tag": args.tag, "backend": args.backend, "embed_model": args.embed, "llm": args.llm,
               "top_k": args.top_k, "n": len(rows), "gpu": torch.cuda.get_device_name(0)}
 
     # Latency distribution in ms (p50 / p95 / p99, not only the mean)
@@ -88,6 +105,8 @@ def main():
     result[f"recall@{args.top_k}"] = float(np.mean([r["hit"] for r in rows]))
     result["em"] = 100 * float(np.mean([r["em"] for r in rows]))
     result["f1"] = 100 * float(np.mean([r["f1"] for r in rows]))
+    # Memory of this process only (embedding model + FAISS, + LLM for hf backend).
+    # With the api backend the server memory is read with nvidia-smi in the job.
     result["gpu_mem_mb"] = torch.cuda.max_memory_allocated() / 2**20
 
     print(json.dumps(result, indent=2))

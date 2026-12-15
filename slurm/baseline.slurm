@@ -18,4 +18,5 @@ nvidia-smi
 
 python -m rag.eval_retrieval --index flat
 python -m rag.eval_retrieval --index flat --gpu-index
-python -m rag.pipeline --top-k 3 --n-questions 200 --tag hf-bf16
+# Naive baseline: dense 7B in plain transformers, BF16, batch 1
+python -m rag.pipeline --backend hf --llm Qwen/Qwen2.5-7B-Instruct --top-k 3 --n-questions 200 --tag hf-7b-bf16
