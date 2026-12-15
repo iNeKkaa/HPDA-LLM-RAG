@@ -36,7 +36,12 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | HOME presque plein | quota 20 Go | caches pip / HF / vLLM / triton dans `$STORE` |
 | vLLM plante au 2e job | cache de compilation pointant vers `/scratch/<jobid>` du job précédent | `VLLM_CACHE_ROOT`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` dans `$STORE` |
 | Résultats écrasés sur FT3 | la synchro `git archive` réécrivait `results/pipeline.jsonl` | synchro avec `--exclude=results --exclude=logs` ; 3 lignes récupérées depuis les logs |
-| 27B INT4 : CUDA out of memory | 27,5 Go de poids une fois chargé (pas ~15 Go), + encodeur d'images | `--language-model-only` (texte seul) + `GPU_UTIL=0.90` (job 12638540) |
+| 27B INT4 : CUDA out of memory (2 fois) | 26,6 Gio de poids une fois chargé (pas ~15 Go), + encodeur d'images | le GPTQ officiel ne quantifie que les MLP (attention en BF16) ; `--language-model-only` + `GPU_UTIL=0.90` + `--max-num-seqs 64` (état de l'attention linéaire réservé par requête) |
+| SGLang : `nvcc fatal: c++20` | SGLang compile des noyaux au démarrage, nvcc par défaut de FT3 = CUDA 11.2 | `module load cuda/12.8.0` dans le job |
+| SGLang + MoE GPTQ : `moe_wna16_marlin_gemm` refuse BF16 | échelles GPTQ en FP16 | `--dtype float16` |
+| SGLang en FP16 : plantage à la 1re requête (Triton, bf16/fp16) | état de convolution de l'attention linéaire en BF16 par défaut | `SGLANG_MAMBA_CONV_DTYPE=float16` (job 12639085) ; repli : SGLang sur le 9B BF16 (job 12639164) |
+| Job SGLang « COMPLETED » mais résultats vides | le test de charge tournait contre un serveur mort | les jobs vérifient que le serveur vit avant le test de charge ; résultats vides dans `results/bench/failed/` |
+| FAISS : job hors délai, CPU très lent à 1M | FAISS sur CPU sans nombre de threads fixé (probablement 1 seul cœur) | `OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK`, nombre de threads enregistré, relance 100k/1M (job 12638913) |
 
 ### Biais de mesure trouvés
 
@@ -85,6 +90,20 @@ TTFT p99 pour les trois : ~870 ms à 16 utilisateurs, ~1,6 s à 32, ~3,3 s à 64
   (9B en BF16 = 18 Go lus par pas, contre ~2 Go d'experts actifs en INT4).
 - Runs très stables (< 1 % d'écart).
 
+### Qwen3.5-27B GPTQ-Int4 sur vLLM
+
+- Le GPTQ officiel ne quantifie **que les couches MLP** : l'attention (pleine et linéaire),
+  les embeddings et lm_head restent en BF16. Résultat : 26,6 Gio sur le GPU, plus que le
+  MoE INT4 (21 Gio), et il ne reste que ~8 Go pour le cache KV.
+- 1 utilisateur : TTFT 209 ms, TPOT 24,2 ms, bout en bout 398 / 804 ms. Lire ~26,6 Gio par
+  token à 1,55 To/s prend au minimum ~18 ms : on est à ~75 % de la bande passante, donc
+  c'est la taille des poids qui limite, comme prévu pour un modèle dense.
+- Qualité : EM 58,5 / F1 75,6. Meilleur que le 9B mais **sous le MoE** (67,7 / 78,1).
+- Charge : sature à ~200 tok/s dès 32 utilisateurs (TPOT 127 ms, TTFT p99 7,6 s), contre
+  846 tok/s pour le MoE à 64. Peu de place pour le cache KV + prefill coûteux (27B actifs).
+- Conclusion : à mémoire comparable, le MoE est **4× plus rapide en charge** et meilleur en
+  qualité que le dense de même génération. C'est l'argument principal pour le MoE.
+
 ### Ce qu'on en retient
 
 - **Effet du moteur** : même 7B, transformers 22,2 ms/token → vLLM 12,6 ms/token.
@@ -104,11 +123,13 @@ TTFT p99 pour les trois : ~870 ms à 16 utilisateurs, ~1,6 s à 32, ~3,3 s à 64
 
 ### En cours / à faire
 
-- [en cours] FAISS : index de 2k à 1M vecteurs (vecteurs aléatoires ajoutés), Flat et
-  IVF-PQ, CPU et GPU, latence à 1 requête et débit sur 1 000 requêtes.
-- [fait] Qwen3.5-9B BF16. [en cours] Qwen3.5-27B INT4 relancé en texte seul.
-- [en cours] SGLang 0.5.10 avec le MoE INT4, même client que vLLM (chargement des poids
-  très lent sur le stockage partagé, ~4 min par fichier : risque de dépasser 45 min).
+- [en cours] FAISS : 1er run dans `results/faiss_scaling_run1.jsonl` (GPU valides, CPU
+  suspects : 1 seul thread). Relance 100k / 1M avec tous les CPU (job 12638913).
+  GPU : Flat à 1M = 5 ms par requête contre 120 ms sur CPU (1 thread) ; IVF-PQ à 100k
+  = 0,24 ms mais Recall@1 0,548 au lieu de 0,686.
+- [fait] Qwen3.5-9B BF16 et Qwen3.5-27B INT4.
+- [en cours] SGLang 0.5.10 : MoE INT4 en FP16 (job 12639085) et 9B BF16 (job 12639164).
+  Attention : si le MoE passe, SGLang calcule en FP16 et vLLM en BF16.
 - [à faire] llama.cpp (compilation CUDA 12.8 sur FT3, GGUF du MoE).
 - [à faire] Nsight Systems sur le prefill du MoE, analyse roofline.
 - [à faire] Cache de préfixe et reranker (latence contre qualité).
