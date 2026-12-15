@@ -4,7 +4,7 @@ transformers>=4.46
 accelerate
 datasets
 sentence-transformers
-faiss-cpu
+faiss-gpu-cu12  # contains CPU and GPU indexes
 numpy
 pandas
 pynvml
