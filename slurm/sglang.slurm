@@ -18,7 +18,8 @@ MODEL=${MODEL:-Qwen/Qwen3.5-35B-A3B-GPTQ-Int4}
 TP=${TP:-1}
 TAG=${TAG:-sglang}
 # Extra server flags. GPTQ checkpoints store their scales in FP16 and the SGLang
-# MoE kernel refuses BF16 activations with them: use EXTRA_ARGS="--dtype float16".
+# MoE kernel refuses BF16 activations with them: use EXTRA_ARGS="--dtype float16"
+# and SGLANG_MAMBA_CONV_DTYPE=float16 (linear-attention conv state, BF16 by default).
 EXTRA_ARGS=${EXTRA_ARGS:-}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
@@ -61,6 +62,9 @@ python -m rag.pipeline --backend api --llm "$MODEL" \
     --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG"
 
 # 2. Load test with the same client as for vLLM (OpenAI-compatible completions)
+# Do not run the load test against a dead server (it would save empty results)
+if ! kill -0 $SERVER_PID 2>/dev/null; then echo "SGLang server died during the RAG run"; exit 1; fi
+
 BENCH="vllm bench serve --backend openai --model $MODEL --port $PORT --dataset-name random
        --random-input-len 700 --random-output-len 64 --ignore-eos"
 
