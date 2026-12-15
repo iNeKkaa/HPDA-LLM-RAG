@@ -16,6 +16,7 @@ Examples:
 """
 import argparse
 import json
+import os
 import time
 
 import numpy as np
@@ -89,6 +90,9 @@ def main():
             "hit": recall_at_k(ids, q["gold_pid"], args.top_k),
             "em": exact_match(gen["text"], q["answers"]),
             "f1": f1(gen["text"], q["answers"]),
+            # kept to inspect the answers (not used in the summary)
+            "question": q["question"], "answer": gen["text"], "gold": q["answers"],
+            "new_tokens": gen["new_tokens"],
         })
 
     result = {"tag": args.tag, "backend": args.backend, "embed_model": args.embed, "llm": args.llm,
@@ -108,6 +112,14 @@ def main():
     # Memory of this process only (embedding model + FAISS, + LLM for hf backend).
     # With the api backend the server memory is read with nvidia-smi in the job.
     result["gpu_mem_mb"] = torch.cuda.max_memory_allocated() / 2**20
+
+    result["new_tokens_mean"] = float(np.mean([r["new_tokens"] for r in rows]))
+
+    # Every answer of the run, to check what the model really writes
+    os.makedirs("results/answers", exist_ok=True)
+    with open(f"results/answers/{args.tag}.jsonl", "w") as f:
+        for r in rows:
+            f.write(json.dumps({k: r[k] for k in ("question", "answer", "gold", "em", "f1")}) + "\n")
 
     print(json.dumps(result, indent=2))
     with open(args.out, "a") as f:  # one JSON line per run

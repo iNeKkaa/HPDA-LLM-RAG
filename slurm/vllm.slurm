@@ -21,6 +21,8 @@ TAG=${TAG:-vllm}
 #   GPU_UTIL=0.90 EXTRA_ARGS="--language-model-only" (text only, no vision encoder)
 GPU_UTIL=${GPU_UTIL:-0.85}
 EXTRA_ARGS=${EXTRA_ARGS:-}
+# PIPELINE_ONLY=1: RAG pipeline only, no load test (e.g. to save the answers again)
+PIPELINE_ONLY=${PIPELINE_ONLY:-0}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -65,6 +67,8 @@ python -m rag.pipeline --backend api --llm "$MODEL" \
 #    about 700 tokens, short answers); ignore-eos keeps the output length fixed.
 # Do not run the load test against a dead server (it would save empty results)
 if ! kill -0 $SERVER_PID 2>/dev/null; then echo "vLLM server died during the RAG run"; exit 1; fi
+
+if [ "$PIPELINE_ONLY" = 1 ]; then exit 0; fi
 
 BENCH="vllm bench serve --model $MODEL --port $PORT --dataset-name random
        --random-input-len 700 --random-output-len 64 --ignore-eos"
