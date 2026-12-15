@@ -15,7 +15,7 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | Quantification INT8, INT4, FP8 | INT4 (GPTQ) et FP8 (2 GPU) faits ; **INT8 en cours** | 9B dans llama.cpp : BF16, Q8_0 (INT8), Q4_K_M (INT4) ; pas de checkpoint INT8 officiel pour vLLM |
 | Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait (1 cas restant) ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12, FT3 n'a que 3.10 : à justifier dans le rapport |
 | Qualité préservée par les optimisations | fait | EM/F1/Recall pour chaque variante ; réponses enregistrées dans `results/answers/` |
-| Comparer des GPU d'architectures différentes | **en cours** | FT3 a des **T4** (Turing, partition `viz`) : embeddings et llama.cpp sur T4 contre A100 |
+| Comparer des GPU d'architectures différentes | embeddings faits, **llama.cpp en cours** | FT3 a des **T4** (Turing, partition `viz`, 1 GPU et 2 jobs max par utilisateur) : le MoE (22 Go) et le 9B BF16 (18 Go) ne tiennent pas sur 16 Go ; comparaison sur le 9B Q4_K_M et Q8_0 |
 | Bonus : Nsight / roofline | à faire | prefill du MoE 2× plus lent à expliquer |
 
 ## 15 décembre 2026
@@ -99,7 +99,10 @@ TTFT p99 pour les trois : ~870 ms à 16 utilisateurs, ~1,6 s à 32, ~3,3 s à 64
 - Qualité : **EM 40,5 / F1 63,1**, nettement sous le MoE (67,7 / 78,1) et même sous
   Qwen2.5-7B. L'EM très bas avec un F1 correct et un bout en bout long suggère des
   réponses en phrases complètes (souvent coupées à 32 tokens) plutôt que des erreurs :
-  à vérifier sur quelques réponses avant de conclure.
+  **Vérifié** (`results/answers/vllm-dense9b-bf16.jsonl`) : les réponses sont justes mais en
+  phrases (« The British East India Company was established in 1599. » pour « 1599 »).
+  Pas un bug : un style de réponse que l'EM pénalise. Le F1 est la métrique à comparer
+  entre modèles ; l'EM n'est fiable qu'entre variantes d'un même modèle.
 - Charge (médiane, tok/s · TPOT p50) : 1 → 67 · 13,9 ; 4 → 219 · 14,3 ; 16 → 519 · 24,6 ;
   32 → 656 · 40,0 ; 64 → 724 · 79,0. Moins bon que le MoE INT4 à tous les paliers
   (9B en BF16 = 18 Go lus par pas, contre ~2 Go d'experts actifs en INT4).
