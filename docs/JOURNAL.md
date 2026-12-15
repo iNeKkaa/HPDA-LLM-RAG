@@ -36,7 +36,7 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | HOME presque plein | quota 20 Go | caches pip / HF / vLLM / triton dans `$STORE` |
 | vLLM plante au 2e job | cache de compilation pointant vers `/scratch/<jobid>` du job précédent | `VLLM_CACHE_ROOT`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` dans `$STORE` |
 | Résultats écrasés sur FT3 | la synchro `git archive` réécrivait `results/pipeline.jsonl` | synchro avec `--exclude=results --exclude=logs` ; 3 lignes récupérées depuis les logs |
-| 27B INT4 : CUDA out of memory | 27,5 Go de poids une fois chargé (pas ~15 Go), + encodeur d'images | en cours : désactiver l'encodeur d'images, relever la limite mémoire |
+| 27B INT4 : CUDA out of memory | 27,5 Go de poids une fois chargé (pas ~15 Go), + encodeur d'images | `--language-model-only` (texte seul) + `GPU_UTIL=0.90` (job 12638540) |
 
 ### Biais de mesure trouvés
 
@@ -73,6 +73,18 @@ plus de 90 % du temps.
 
 TTFT p99 pour les trois : ~870 ms à 16 utilisateurs, ~1,6 s à 32, ~3,3 s à 64.
 
+### Qwen3.5-9B BF16 sur vLLM (référence dense, même génération que le MoE)
+
+- 1 utilisateur : TTFT 66 ms, TPOT 13,9 ms, bout en bout 198 / 509 ms (p50 / p95).
+- Qualité : **EM 40,5 / F1 63,1**, nettement sous le MoE (67,7 / 78,1) et même sous
+  Qwen2.5-7B. L'EM très bas avec un F1 correct et un bout en bout long suggère des
+  réponses en phrases complètes (souvent coupées à 32 tokens) plutôt que des erreurs :
+  à vérifier sur quelques réponses avant de conclure.
+- Charge (médiane, tok/s · TPOT p50) : 1 → 67 · 13,9 ; 4 → 219 · 14,3 ; 16 → 519 · 24,6 ;
+  32 → 656 · 40,0 ; 64 → 724 · 79,0. Moins bon que le MoE INT4 à tous les paliers
+  (9B en BF16 = 18 Go lus par pas, contre ~2 Go d'experts actifs en INT4).
+- Runs très stables (< 1 % d'écart).
+
 ### Ce qu'on en retient
 
 - **Effet du moteur** : même 7B, transformers 22,2 ms/token → vLLM 12,6 ms/token.
@@ -94,8 +106,9 @@ TTFT p99 pour les trois : ~870 ms à 16 utilisateurs, ~1,6 s à 32, ~3,3 s à 64
 
 - [en cours] FAISS : index de 2k à 1M vecteurs (vecteurs aléatoires ajoutés), Flat et
   IVF-PQ, CPU et GPU, latence à 1 requête et débit sur 1 000 requêtes.
-- [en cours] Qwen3.5-9B BF16 sur vLLM ; Qwen3.5-27B INT4 à relancer (mémoire).
-- [en cours] SGLang 0.5.10 avec le MoE INT4, même client que vLLM.
+- [fait] Qwen3.5-9B BF16. [en cours] Qwen3.5-27B INT4 relancé en texte seul.
+- [en cours] SGLang 0.5.10 avec le MoE INT4, même client que vLLM (chargement des poids
+  très lent sur le stockage partagé, ~4 min par fichier : risque de dépasser 45 min).
 - [à faire] llama.cpp (compilation CUDA 12.8 sur FT3, GGUF du MoE).
 - [à faire] Nsight Systems sur le prefill du MoE, analyse roofline.
 - [à faire] Cache de préfixe et reranker (latence contre qualité).
