@@ -39,7 +39,7 @@ variant.
 | Vector search | FAISS CPU vs FAISS GPU, Flat vs IVF-PQ, cuVS CAGRA |
 | Reranker | none vs bge-reranker-base |
 | LLM (main) | Qwen3.5-35B-A3B (MoE, ~3B active): GPTQ-Int4 on 1 A100, FP8 on 2 A100 (TP=2) |
-| LLM (dense reference) | Qwen2.5-7B-Instruct BF16 / INT4 |
+| LLM (dense references) | Qwen3.5-9B BF16, Qwen3.5-27B GPTQ-Int4 (same generation); Qwen2.5-7B for the engine effect |
 | Serving engine | HF transformers (baseline), vLLM, SGLang, llama.cpp |
 | Engine mechanisms | continuous batching, paged KV cache, prefix caching |
 | Hardware | A100-PCIE-40GB (FT3) vs a second architecture |
@@ -54,7 +54,12 @@ variant.
   different experts, so more weights are read: good case for the
   compute-vs-memory analysis. Only 10 of its 40 layers use full attention
   (the others are linear attention), so the KV cache is small.
-- **Dense reference: `Qwen/Qwen2.5-7B-Instruct`**, also used for the naive HF baseline.
+- **Dense references, same generation: `Qwen/Qwen3.5-9B`** (similar size to a
+  7B, BF16 on 1 GPU) and **`Qwen/Qwen3.5-27B-GPTQ-Int4`** (about the same memory
+  as the MoE in INT4). Same family and tokenizer as the MoE, so a quality or
+  speed gap comes from the architecture (dense vs MoE), not from a newer model.
+- **`Qwen/Qwen2.5-7B-Instruct`**: naive HF baseline, and the same model in
+  transformers vs vLLM isolates the effect of the serving engine.
 - Official quantized checkpoints exist (GPTQ-Int4, FP8), Apache 2.0, no gated access.
 
 ## Hardware / software constraints
