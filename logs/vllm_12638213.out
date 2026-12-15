@@ -1,0 +1,106 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12638213. Previous errors about TMPDIR can be discarded
+Node: c208-2 | Job: 12638213 | Model: Qwen/Qwen3.5-27B-GPTQ-Int4 | TP: 1 | Tue Dec 15 02:37:08 PM CET 2026
+Tue Dec 15 14:37:08 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-PCIE-40GB          On  |   00000000:17:00.0 Off |                    0 |
+| N/A   36C    P0             36W /  250W |       0MiB /  40960MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+(APIServer pid=1801057) INFO 12-15 14:37:42 [utils.py:299] 
+(APIServer pid=1801057) INFO 12-15 14:37:42 [utils.py:299]        █     █     █▄   ▄█
+(APIServer pid=1801057) INFO 12-15 14:37:42 [utils.py:299]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.19.1
+(APIServer pid=1801057) INFO 12-15 14:37:42 [utils.py:299]   █▄█▀ █     █     █     █  model   Qwen/Qwen3.5-27B-GPTQ-Int4
+(APIServer pid=1801057) INFO 12-15 14:37:42 [utils.py:299]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=1801057) INFO 12-15 14:37:42 [utils.py:299] 
+(APIServer pid=1801057) INFO 12-15 14:37:42 [utils.py:233] non-default args: {'model_tag': 'Qwen/Qwen3.5-27B-GPTQ-Int4', 'port': 28213, 'model': 'Qwen/Qwen3.5-27B-GPTQ-Int4', 'max_model_len': 8192, 'gpu_memory_utilization': 0.85}
+(APIServer pid=1801057) INFO 12-15 14:37:43 [model.py:549] Resolved architecture: Qwen3_5ForConditionalGeneration
+(APIServer pid=1801057) INFO 12-15 14:37:43 [model.py:1678] Using max model len 8192
+(APIServer pid=1801057) INFO 12-15 14:37:44 [gptq_marlin.py:229] The model is convertible to gptq_marlin during runtime. Using gptq_marlin kernel.
+(APIServer pid=1801057) INFO 12-15 14:37:44 [config.py:281] Setting attention block size to 784 tokens to ensure that attention page size is >= mamba page size.
+(APIServer pid=1801057) INFO 12-15 14:37:44 [config.py:312] Padding mamba page size by 0.13% to ensure that mamba page size and attention page size are exactly equal.
+(APIServer pid=1801057) INFO 12-15 14:37:46 [vllm.py:790] Asynchronous scheduling is enabled.
+(EngineCore pid=1801235) INFO 12-15 14:38:14 [core.py:105] Initializing a V1 LLM engine (v0.19.1) with config: model='Qwen/Qwen3.5-27B-GPTQ-Int4', speculative_config=None, tokenizer='Qwen/Qwen3.5-27B-GPTQ-Int4', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=8192, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=gptq_marlin, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False), seed=0, served_model_name=Qwen/Qwen3.5-27B-GPTQ-Int4, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'splitting_ops': ['vllm::unified_attention', 'vllm::unified_attention_with_output', 'vllm::unified_mla_attention', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::plamo2_mamba_mixer', 'vllm::gdn_attention_core', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::kda_attention', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_images_per_batch': 0, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'size_asserts': False, 'alignment_asserts': False, 'scalar_asserts': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256, 272, 288, 304, 320, 336, 352, 368, 384, 400, 416, 432, 448, 464, 480, 496, 512], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False}, 'max_cudagraph_capture_size': 512, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': True, 'static_all_moe_layers': []}
+(EngineCore pid=1801235) INFO 12-15 14:38:16 [parallel_state.py:1400] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://10.120.208.2:56269 backend=nccl
+(EngineCore pid=1801235) INFO 12-15 14:38:17 [parallel_state.py:1716] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=1801235) INFO 12-15 14:38:25 [gpu_model_runner.py:4735] Starting to load model Qwen/Qwen3.5-27B-GPTQ-Int4...
+(EngineCore pid=1801235) INFO 12-15 14:38:25 [cuda.py:390] Using backend AttentionBackendEnum.FLASH_ATTN for vit attention
+(EngineCore pid=1801235) INFO 12-15 14:38:25 [mm_encoder_attention.py:230] Using AttentionBackendEnum.FLASH_ATTN for MMEncoderAttention.
+(EngineCore pid=1801235) INFO 12-15 14:38:25 [gdn_linear_attn.py:147] Using Triton/FLA GDN prefill kernel
+(EngineCore pid=1801235) INFO 12-15 14:38:25 [gptq_marlin.py:376] Using MarlinLinearKernel for GPTQMarlinLinearMethod
+(EngineCore pid=1801235) INFO 12-15 14:38:29 [cuda.py:334] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+(EngineCore pid=1801235) INFO 12-15 14:38:29 [flash_attn.py:596] Using FlashAttention version 2
+(EngineCore pid=1801235) INFO 12-15 14:38:30 [weight_utils.py:848] Prefetching checkpoint files into page cache started (in background)
+(EngineCore pid=1801235) INFO 12-15 14:38:45 [weight_utils.py:825] Prefetching checkpoint files: 10% (2/11)
+(EngineCore pid=1801235) INFO 12-15 14:38:45 [weight_utils.py:825] Prefetching checkpoint files: 20% (3/11)
+(EngineCore pid=1801235) INFO 12-15 14:38:45 [weight_utils.py:825] Prefetching checkpoint files: 30% (4/11)
+(EngineCore pid=1801235) INFO 12-15 14:38:45 [weight_utils.py:825] Prefetching checkpoint files: 40% (5/11)
+(EngineCore pid=1801235) INFO 12-15 14:38:49 [weight_utils.py:825] Prefetching checkpoint files: 50% (6/11)
+(EngineCore pid=1801235) INFO 12-15 14:39:01 [weight_utils.py:825] Prefetching checkpoint files: 60% (7/11)
+(EngineCore pid=1801235) INFO 12-15 14:39:01 [weight_utils.py:825] Prefetching checkpoint files: 70% (8/11)
+(EngineCore pid=1801235) INFO 12-15 14:39:11 [weight_utils.py:825] Prefetching checkpoint files: 80% (9/11)
+(EngineCore pid=1801235) INFO 12-15 14:39:20 [weight_utils.py:825] Prefetching checkpoint files: 90% (10/11)
+(EngineCore pid=1801235) INFO 12-15 14:39:20 [weight_utils.py:825] Prefetching checkpoint files: 100% (11/11)
+(EngineCore pid=1801235) INFO 12-15 14:39:20 [weight_utils.py:843] Prefetching checkpoint files into page cache finished in 49.50s
+(EngineCore pid=1801235) INFO 12-15 14:40:02 [default_loader.py:384] Loading weights took 91.36 seconds
+(EngineCore pid=1801235) INFO 12-15 14:40:02 [gpu_model_runner.py:4820] Model loading took 27.51 GiB memory and 97.106151 seconds
+(EngineCore pid=1801235) INFO 12-15 14:40:03 [gpu_model_runner.py:5753] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+(EngineCore pid=1801235) INFO 12-15 14:40:25 [backends.py:1051] Using cache directory: /mnt/netapp2/Store_uni//home/ulc/cursos/curso368/vllm_cache/torch_compile_cache/b24cec2b97/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore pid=1801235) INFO 12-15 14:40:25 [backends.py:1111] Dynamo bytecode transform time: 18.96 s
+(EngineCore pid=1801235) INFO 12-15 14:40:30 [backends.py:372] Cache the graph of compile range (1, 2048) for later use
+(EngineCore pid=1801235) INFO 12-15 14:41:17 [backends.py:390] Compiling a graph for compile range (1, 2048) takes 50.92 s
+(EngineCore pid=1801235) INFO 12-15 14:41:23 [decorators.py:655] saved AOT compiled function to /mnt/netapp2/Store_uni//home/ulc/cursos/curso368/vllm_cache/torch_compile_cache/torch_aot_compile/97f78cdbb61e016e51c497c7adcfc71bdf07d34e03aaa14b12511113069d5381/rank_0_0/model
+(EngineCore pid=1801235) INFO 12-15 14:41:23 [monitor.py:48] torch.compile took 77.25 s in total
+(EngineCore pid=1801235) INFO 12-15 14:43:29 [monitor.py:76] Initial profiling/warmup run took 125.56 s
+(EngineCore pid=1801235) INFO 12-15 14:43:29 [kv_cache_utils.py:829] Overriding num_gpu_blocks=0 with num_gpu_blocks_override=512
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108] EngineCore failed to start.
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108] Traceback (most recent call last):
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/engine/core.py", line 1082, in run_engine_core
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     engine_core = EngineCoreProc(*args, engine_index=dp_rank, **kwargs)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     return func(*args, **kwargs)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/engine/core.py", line 848, in __init__
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     super().__init__(
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/engine/core.py", line 124, in __init__
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     kv_cache_config = self._initialize_kv_caches(vllm_config)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     return func(*args, **kwargs)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/engine/core.py", line 247, in _initialize_kv_caches
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     available_gpu_memory = self.model_executor.determine_available_memory()
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/executor/abstract.py", line 136, in determine_available_memory
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     return self.collective_rpc("determine_available_memory")
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/executor/uniproc_executor.py", line 80, in collective_rpc
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     result = run_method(self.driver_worker, method, args, kwargs)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/serial_utils.py", line 510, in run_method
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     return func(*args, **kwargs)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     return func(*args, **kwargs)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/worker/gpu_worker.py", line 381, in determine_available_memory
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     cudagraph_memory_estimate = self.model_runner.profile_cudagraph_memory()
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     return func(*args, **kwargs)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/worker/gpu_model_runner.py", line 5864, in profile_cudagraph_memory
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     self._init_minimal_kv_cache_for_profiling()
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/worker/gpu_model_runner.py", line 5815, in _init_minimal_kv_cache_for_profiling
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     self.initialize_kv_cache(minimal_config)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/worker/gpu_model_runner.py", line 6797, in initialize_kv_cache
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     kv_caches = self.initialize_kv_cache_tensors(
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/worker/gpu_model_runner.py", line 6718, in initialize_kv_cache_tensors
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     kv_cache_raw_tensors = self._allocate_kv_cache_tensors(kv_cache_config)
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]   File "/mnt/netapp2/Store_uni/home/ulc/cursos/curso368/rag_venv/lib/python3.10/site-packages/vllm/v1/worker/gpu_model_runner.py", line 6529, in _allocate_kv_cache_tensors
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108]     tensor = torch.zeros(
+(EngineCore pid=1801235) ERROR 12-15 14:43:30 [core.py:1108] torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 1.53 GiB. GPU 0 has a total capacity of 39.49 GiB of which 479.50 MiB is free. Including non-PyTorch memory, this process has 39.02 GiB memory in use. Of the allocated memory 38.36 GiB is allocated by PyTorch, and 134.12 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+vLLM server died
