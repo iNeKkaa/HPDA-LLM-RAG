@@ -1,0 +1,104 @@
+# Journal du projet
+
+Ordre chronologique. Chaque entrée : ce qui a été fait, pourquoi, et ce qu'on en retient.
+Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
+
+## 15 décembre 2026
+
+### Cadrage
+
+- Sujet choisi : système LLM + RAG. Scénario visé : **assistant de questions-réponses
+  interactif, plusieurs utilisateurs simultanés**.
+- Cibles : TTFT p95 < 1 s, TPOT p95 < 50 ms, montée en charge de 1 à 64 utilisateurs,
+  qualité (Recall@k, EM, F1) au moins égale à la baseline.
+- Jeu d'évaluation : SQuAD v1.1 (vérité terrain pour la recherche et pour la réponse).
+- RAG « naïf » écrit à la main (pas de LangChain/LlamaIndex) pour chronométrer chaque étape.
+
+### Choix des modèles
+
+- Principal : **Qwen3.5-35B-A3B** (MoE). Intéressant côté GPU : en mémoire c'est un 35B
+  (72 Go en BF16, ne tient pas sur une A100), mais un token décodé ne lit que ~3B de
+  paramètres. Versions officielles GPTQ-Int4 et FP8, licence Apache 2.0.
+- Qwen4-35B-A3B (sorti le 3/12/2026) écarté : 57B de paramètres dans les fichiers, pas
+  d'INT4 officiel, prise en charge par les moteurs incertaine.
+- Référence dense : d'abord Qwen2.5-7B. **Faiblesse identifiée** : génération différente,
+  donc l'écart de qualité peut venir du modèle plus récent et pas de l'architecture MoE.
+  Ajout de **Qwen3.5-9B** et **Qwen3.5-27B-GPTQ-Int4** (même génération). Qwen2.5-7B
+  reste utile pour isoler l'effet du moteur (transformers contre vLLM).
+
+### Environnement FT3 : problèmes rencontrés
+
+| Problème | Cause | Solution |
+|---|---|---|
+| Dernier vLLM inutilisable | driver 570 = CUDA ≤ 12.8, vLLM ≥ 0.20 compilé pour CUDA 13 | `vllm==0.19.1` (torch 2.10 cu128) ; SGLang `0.5.10` (torch 2.9.1 cu128) |
+| Module vLLM du cluster | version 0.12, trop ancienne pour Qwen3.5 | venv personnel |
+| `sbatch` refusé | règle FT3 : 32 CPU par GPU | `--cpus-per-task=32` (64 pour 2 GPU) |
+| HOME presque plein | quota 20 Go | caches pip / HF / vLLM / triton dans `$STORE` |
+| vLLM plante au 2e job | cache de compilation pointant vers `/scratch/<jobid>` du job précédent | `VLLM_CACHE_ROOT`, `TORCHINDUCTOR_CACHE_DIR`, `TRITON_CACHE_DIR` dans `$STORE` |
+| Résultats écrasés sur FT3 | la synchro `git archive` réécrivait `results/pipeline.jsonl` | synchro avec `--exclude=results --exclude=logs` ; 3 lignes récupérées depuis les logs |
+| 27B INT4 : CUDA out of memory | 27,5 Go de poids une fois chargé (pas ~15 Go), + encodeur d'images | en cours : désactiver l'encodeur d'images, relever la limite mémoire |
+
+### Biais de mesure trouvés
+
+1. **Pas d'échauffement** : premier test de charge du MoE, palier 16 utilisateurs à
+   8,5 s de TTFT p99 et 398 tok/s. Avec échauffement : 868 ms et 634 tok/s. Ancien run
+   gardé dans `results/bench/first_run_no_warmup/`.
+2. **Même graine à chaque run** : `vllm bench` regénère les mêmes prompts aléatoires,
+   déjà dans le cache de préfixe de vLLM. Le 7B semblait faire 1 410 tok/s à 64
+   utilisateurs, en réalité 920. Runs biaisés dans `results/bench/same_seed/`.
+
+### Résultats à 1 utilisateur (pipeline RAG, 195 questions)
+
+| | 7B · transformers | 7B · vLLM | MoE INT4 · 1 GPU | MoE FP8 · 2 GPU |
+|---|---|---|---|---|
+| TTFT p50 | 54 ms | 51 ms | 100 ms | 115 ms |
+| TPOT p50 | 22,2 ms | 12,6 ms | 6,9 ms | 6,2 ms |
+| Bout en bout p50 / p95 | 143 / 486 ms | 117 / 293 ms | 134 / 287 ms | 147 / 276 ms |
+| EM / F1 | 64,6 / 74,5 | 63,6 / 73,9 | 67,7 / 78,1 | 67,7 / 78,3 |
+| Poids | 15 Go | 15 Go | 21 Go | 36 Go sur 2 GPU |
+
+Recherche (bge-small + FAISS, ~2 000 paragraphes) : Recall@1 0,686, Recall@5 0,892,
+Recall@10 0,938, MRR 0,775 ; embedding ~9 ms, recherche ~0,2 ms. Le LLM représente
+plus de 90 % du temps.
+
+### Montée en charge (médiane de 3 runs, tokens/s · TPOT p50)
+
+| Utilisateurs | 7B BF16 · 1 GPU | MoE INT4 · 1 GPU | MoE FP8 · 2 GPU |
+|---|---|---|---|
+| 1 | 74 · 12,7 ms | 111 · 7,5 ms | 118 · 6,6 ms |
+| 4 | 245 · 13,7 ms | 293 · 9,5 ms | 302 · 10,0 ms |
+| 16 | 609 · 22,0 ms | 634 · 20,3 ms | 637 · 20,9 ms |
+| 32 | 802 · 32,3 ms | 782 · 34,3 ms | 799 · 32,3 ms |
+| 64 | 920 · 61,8 ms | 846 · 68,5 ms | 893 · 64,6 ms |
+
+TTFT p99 pour les trois : ~870 ms à 16 utilisateurs, ~1,6 s à 32, ~3,3 s à 64.
+
+### Ce qu'on en retient
+
+- **Effet du moteur** : même 7B, transformers 22,2 ms/token → vLLM 12,6 ms/token.
+  vLLM atteint ~78 % de la bande passante de l'A100 (15,2 Go lus par token), transformers ~44 %.
+- **Prefill limité par le calcul** : ~160 TFLOPS pour le 7B dans transformers, la moitié
+  du pic BF16 (312 TFLOPS).
+- **MoE** : 1,7× plus rapide par token à 1 utilisateur et +4 points de F1, mais
+  **l'avantage disparaît en charge** : avec plusieurs requêtes, les tokens activent des
+  experts différents, donc plus de poids lus par pas de décodage.
+- **Prefill du MoE 2× plus lent** que le 7B : cause non expliquée (kernels INT4 des
+  experts ? attention linéaire ?). À profiler avec Nsight Systems.
+- **FP8 sur 2 GPU** ≈ INT4 sur 1 GPU : par GPU, l'INT4 est deux fois plus efficace.
+  Sur Ampere le FP8 n'est qu'un stockage (W8A16), pas de calcul FP8.
+- Partager le GPU a un coût : l'embedding passe de 8,7 à ~13–16 ms quand le serveur LLM
+  occupe le même GPU.
+- Cibles : TPOT < 50 ms tenu jusqu'à 32 utilisateurs ; TTFT p99 < 1 s jusqu'à 16.
+
+### En cours / à faire
+
+- [en cours] FAISS : index de 2k à 1M vecteurs (vecteurs aléatoires ajoutés), Flat et
+  IVF-PQ, CPU et GPU, latence à 1 requête et débit sur 1 000 requêtes.
+- [en cours] Qwen3.5-9B BF16 sur vLLM ; Qwen3.5-27B INT4 à relancer (mémoire).
+- [en cours] SGLang 0.5.10 avec le MoE INT4, même client que vLLM.
+- [à faire] llama.cpp (compilation CUDA 12.8 sur FT3, GGUF du MoE).
+- [à faire] Nsight Systems sur le prefill du MoE, analyse roofline.
+- [à faire] Cache de préfixe et reranker (latence contre qualité).
+- [à faire] GPU d'une autre architecture (pas disponible sur FT3).
+- [à faire] Rapport, figures générées par script depuis `results/`.
+
