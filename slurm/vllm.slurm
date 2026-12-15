@@ -5,10 +5,10 @@
 #
 # Usage (variables choose the variant):
 #   sbatch --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4,TAG=vllm-moe-int4 slurm/vllm.slurm
-#   sbatch --gres=gpu:a100:2 --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-FP8,TP=2,TAG=vllm-moe-fp8-tp2 slurm/vllm.slurm
+#   sbatch --gres=gpu:a100:2 --cpus-per-task=64 --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-FP8,TP=2,TAG=vllm-moe-fp8-tp2 slurm/vllm.slurm
 #SBATCH --job-name=rag_vllm
 #SBATCH --gres=gpu:a100:1
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=32  # FT3 rule: 32 CPUs per GPU
 #SBATCH --mem=64G
 #SBATCH --time=00:30:00
 #SBATCH --output=logs/vllm_%j.out
