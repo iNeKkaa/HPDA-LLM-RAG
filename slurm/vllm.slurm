@@ -17,6 +17,10 @@
 MODEL=${MODEL:-Qwen/Qwen3.5-35B-A3B-GPTQ-Int4}
 TP=${TP:-1}
 TAG=${TAG:-vllm}
+# Optional: memory share for vLLM and extra server flags, e.g. for the 27B:
+#   GPU_UTIL=0.90 EXTRA_ARGS="--language-model-only" (text only, no vision encoder)
+GPU_UTIL=${GPU_UTIL:-0.85}
+EXTRA_ARGS=${EXTRA_ARGS:-}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -39,8 +43,8 @@ nvidia-smi
 # leave ~15% of the memory for them.
 vllm serve "$MODEL" --port "$PORT" \
     --tensor-parallel-size "$TP" \
-    --gpu-memory-utilization 0.85 \
-    --max-model-len 8192 &
+    --gpu-memory-utilization "$GPU_UTIL" \
+    --max-model-len 8192 $EXTRA_ARGS &
 SERVER_PID=$!
 # Stop the server whatever happens (end of script, client crash, scancel)
 trap 'kill $SERVER_PID 2>/dev/null' EXIT
