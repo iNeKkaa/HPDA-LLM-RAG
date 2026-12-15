@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=rag_baseline
 #SBATCH --gres=gpu:a100:1
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=32  # FT3 rule: 32 CPUs per GPU
 #SBATCH --mem=64G
 #SBATCH --time=00:30:00
 #SBATCH --output=logs/rag_baseline_%j.out
