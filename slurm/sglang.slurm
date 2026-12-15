@@ -17,6 +17,9 @@
 MODEL=${MODEL:-Qwen/Qwen3.5-35B-A3B-GPTQ-Int4}
 TP=${TP:-1}
 TAG=${TAG:-sglang}
+# Extra server flags. GPTQ checkpoints store their scales in FP16 and the SGLang
+# MoE kernel refuses BF16 activations with them: use EXTRA_ARGS="--dtype float16".
+EXTRA_ARGS=${EXTRA_ARGS:-}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -39,7 +42,7 @@ nvidia-smi
 "$STORE/sglang_venv/bin/python" -m sglang.launch_server --model-path "$MODEL" \
     --port "$PORT" --tp "$TP" \
     --mem-fraction-static 0.80 \
-    --context-length 8192 &
+    --context-length 8192 $EXTRA_ARGS &
 SERVER_PID=$!
 trap 'kill $SERVER_PID 2>/dev/null' EXIT
 
