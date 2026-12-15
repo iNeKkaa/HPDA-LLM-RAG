@@ -8,9 +8,4 @@ faiss-cpu
 numpy
 pandas
 pynvml
-# Engines / quantization (installed per experiment, see README)
-# vllm
-# sglang
-# llama-cpp-python
-# llmcompressor
-# autoawq
+# Installed later, one per experiment: vllm, sglang, llama-cpp-python, llmcompressor

@@ -1,35 +1,48 @@
-"""SQuAD-style EM / F1 and retrieval metrics."""
+"""Quality metrics.
+
+Answers:   Exact Match and F1, same normalisation as the official SQuAD script.
+Retrieval: Recall@k and reciprocal rank (averaged into MRR).
+"""
 import re
 import string
 from collections import Counter
 
 
-def _norm(s):
-    s = s.lower()
-    s = "".join(ch for ch in s if ch not in set(string.punctuation))
-    s = re.sub(r"\b(a|an|the)\b", " ", s)
-    return " ".join(s.split())
+def normalize(text):
+    """Lowercase, remove punctuation, articles and extra spaces."""
+    text = text.lower()
+    text = "".join(ch for ch in text if ch not in string.punctuation)
+    text = re.sub(r"\b(a|an|the)\b", " ", text)
+    return " ".join(text.split())
 
 
 def exact_match(pred, golds):
-    return float(any(_norm(pred) == _norm(g) for g in golds))
+    """1.0 if the prediction equals one of the gold answers after normalisation."""
+    return float(any(normalize(pred) == normalize(g) for g in golds))
 
 
 def f1(pred, golds):
+    """Token overlap F1, best score over the gold answers."""
+    pred_tokens = normalize(pred).split()
     best = 0.0
-    p = _norm(pred).split()
-    for g in golds:
-        g = _norm(g).split()
-        common = sum((Counter(p) & Counter(g)).values())
-        if common:
-            prec, rec = common / len(p), common / len(g)
-            best = max(best, 2 * prec * rec / (prec + rec))
+    for gold in golds:
+        gold_tokens = normalize(gold).split()
+        common = sum((Counter(pred_tokens) & Counter(gold_tokens)).values())
+        if common == 0:
+            continue
+        precision = common / len(pred_tokens)
+        recall = common / len(gold_tokens)
+        best = max(best, 2 * precision * recall / (precision + recall))
     return best
 
 
-def recall_at_k(retrieved, gold, k):
-    return float(gold in retrieved[:k])
+def recall_at_k(retrieved_ids, gold_id, k):
+    """1.0 if the gold passage is in the first k results."""
+    return float(gold_id in retrieved_ids[:k])
 
 
-def reciprocal_rank(retrieved, gold):
-    return 1.0 / (retrieved.index(gold) + 1) if gold in retrieved else 0.0
+def reciprocal_rank(retrieved_ids, gold_id):
+    """1/rank of the gold passage, 0 if it was not retrieved."""
+    if gold_id not in retrieved_ids:
+        return 0.0
+    return 1.0 / (retrieved_ids.index(gold_id) + 1)

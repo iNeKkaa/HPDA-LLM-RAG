@@ -54,7 +54,6 @@ rag/
 ├── retriever.py      embedding model + FAISS index (CPU/GPU)
 ├── generator_hf.py   HF baseline generator, exact TTFT / TPOT
 ├── metrics.py        EM, F1, Recall@k, MRR
-├── timing.py         CUDA-synchronised timers
 ├── eval_retrieval.py retrieval quality + latency benchmark
 └── pipeline.py       end-to-end baseline with per-stage breakdown
 slurm/                FT3 setup and job scripts
