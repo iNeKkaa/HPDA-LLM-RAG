@@ -1,11 +1,10 @@
---extra-index-url https://download.pytorch.org/whl/cu121
-torch==2.5.1+cu121
-transformers>=4.46
-accelerate
-datasets
+# FT3 driver is 570 (CUDA <= 12.8). vLLM 0.19.1 is the last release built
+# on CUDA 12.8 (torch 2.10); later releases need CUDA 13 and do not run there.
+vllm==0.19.1
 sentence-transformers
 faiss-gpu-cu12  # contains CPU and GPU indexes
+datasets
+openai          # client for the OpenAI-compatible servers (vLLM, SGLang, llama.cpp)
 numpy
 pandas
 pynvml
-# Installed later, one per experiment: vllm, sglang, llama-cpp-python, llmcompressor
