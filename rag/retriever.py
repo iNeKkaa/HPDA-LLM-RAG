@@ -40,10 +40,21 @@ class Retriever:
                                     normalize_embeddings=True, convert_to_numpy=True)
         return emb.astype(np.float32)  # FAISS only takes float32
 
-    def build(self, passages):
-        """Embed all passages and build the index."""
+    def build(self, passages, n_random=0):
+        """Embed all passages and build the index.
+
+        n_random: add that many random unit vectors after the real passages,
+        only to study how search speed scales with the index size (SQuAD has
+        ~20k paragraphs at most). Real passages keep their ids 0..N-1, so the
+        retrieval metrics stay valid.
+        """
         x = self.embed(passages)
         dim = x.shape[1]
+        if n_random:
+            rng = np.random.default_rng(0)
+            noise = rng.standard_normal((n_random, dim)).astype(np.float32)
+            noise /= np.linalg.norm(noise, axis=1, keepdims=True)
+            x = np.concatenate([x, noise])
 
         if self.index_type == "flat":
             # Exact search: compares the query with every vector

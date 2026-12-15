@@ -1,9 +1,11 @@
 """Benchmark of the retrieval part only: quality and latency.
 
-Queries are sent one by one (batch 1), as in the interactive scenario.
+Queries are sent one by one (batch 1), as in the interactive scenario, then
+all at once (batch search) to see the throughput side.
 
-Example:
+Examples:
   python -m rag.eval_retrieval --index flat --gpu-index
+  python -m rag.eval_retrieval --index ivfpq --gpu-index --n-random 1000000
 """
 import argparse
 import json
@@ -25,6 +27,8 @@ def main():
     p.add_argument("--fp32", action="store_true", help="embedding model in FP32")
     p.add_argument("--n-questions", type=int, default=1000)
     p.add_argument("--n-distractors", type=int, default=0)
+    p.add_argument("--n-random", type=int, default=0,
+                   help="random vectors added to the index (size scaling study)")
     p.add_argument("--out", default="results/retrieval.jsonl")
     args = p.parse_args()
 
@@ -33,7 +37,7 @@ def main():
                           index_type=args.index, gpu_index=args.gpu_index)
 
     t0 = time.perf_counter()
-    retriever.build(passages)
+    retriever.build(passages, n_random=args.n_random)
     build_time = time.perf_counter() - t0
 
     embed_times, search_times = [], []
@@ -54,10 +58,18 @@ def main():
             hits[k].append(recall_at_k(ids, q["gold_pid"], k))
         rr.append(reciprocal_rank(ids, q["gold_pid"]))
 
+    # Batch search: all questions in one call (throughput rather than latency)
+    all_emb = retriever.embed([q["question"] for q in queries], is_query=True)
+    retriever.search(all_emb[:10], k=10)  # warm-up
+    t = time.perf_counter()
+    retriever.search(all_emb, k=10)
+    batch_search_s = time.perf_counter() - t
+
     ms = lambda values, pct: 1000 * float(np.percentile(values, pct))
     result = {
         "embed_model": args.embed, "index": args.index, "gpu_index": args.gpu_index,
-        "fp16": not args.fp32, "n_passages": len(passages), "n_queries": len(queries),
+        "fp16": not args.fp32, "n_passages": len(passages), "n_random": args.n_random,
+        "index_size": retriever.index.ntotal, "n_queries": len(queries),
         "gpu": torch.cuda.get_device_name(0),
         "index_build_s": build_time,
         "recall@1": float(np.mean(hits[1])),
@@ -66,6 +78,7 @@ def main():
         "mrr@10": float(np.mean(rr)),
         "embed_p50_ms": ms(embed_times, 50), "embed_p95_ms": ms(embed_times, 95),
         "search_p50_ms": ms(search_times, 50), "search_p95_ms": ms(search_times, 95),
+        "batch_search_qps": len(queries) / batch_search_s,
         "gpu_mem_mb": torch.cuda.max_memory_allocated() / 2**20,
     }
     print(json.dumps(result, indent=2))
