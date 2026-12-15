@@ -11,6 +11,8 @@ import time
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from rag.prompt import build_messages
+
 
 class HFGenerator:
     def __init__(self, model_name="Qwen/Qwen2.5-7B-Instruct", dtype=torch.bfloat16):
@@ -24,16 +26,10 @@ class HFGenerator:
         self.eos_ids = set(eos if isinstance(eos, list) else [eos])
 
     def build_prompt(self, question, contexts):
-        """Chat prompt with the retrieved passages numbered as context."""
-        context = "\n\n".join(f"[{i + 1}] {c}" for i, c in enumerate(contexts))
-        messages = [
-            {"role": "system",
-             "content": "Answer the question using only the context. "
-                        "Reply with a short answer, no explanation."},
-            {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"},
-        ]
-        return self.tok.apply_chat_template(messages, tokenize=False,
-                                            add_generation_prompt=True)
+        """Apply the model chat template to the shared prompt."""
+        return self.tok.apply_chat_template(
+            build_messages(question, contexts), tokenize=False,
+            add_generation_prompt=True, enable_thinking=False)  # ignored by Qwen2.5
 
     @torch.inference_mode()
     def generate(self, prompt, max_new_tokens=32):
