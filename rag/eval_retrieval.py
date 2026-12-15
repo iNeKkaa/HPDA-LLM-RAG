@@ -1,7 +1,9 @@
-"""Retrieval-only benchmark: quality (Recall@k, MRR) and latency.
+"""Benchmark of the retrieval part only: quality and latency.
+
+Queries are sent one by one (batch 1), as in the interactive scenario.
 
 Example:
-  python -m rag.eval_retrieval --embed BAAI/bge-small-en-v1.5 --index flat --gpu-index
+  python -m rag.eval_retrieval --index flat --gpu-index
 """
 import argparse
 import json
@@ -16,54 +18,59 @@ from rag.retriever import Retriever
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--embed", default="BAAI/bge-small-en-v1.5")
-    ap.add_argument("--index", default="flat", choices=["flat", "ivfpq"])
-    ap.add_argument("--gpu-index", action="store_true")
-    ap.add_argument("--no-fp16", action="store_true")
-    ap.add_argument("--n-questions", type=int, default=1000)
-    ap.add_argument("--distractors", type=int, default=0)
-    ap.add_argument("--k", type=int, default=10)
-    ap.add_argument("--out", default="results/retrieval.jsonl")
-    a = ap.parse_args()
+    p = argparse.ArgumentParser()
+    p.add_argument("--embed", default="BAAI/bge-small-en-v1.5")
+    p.add_argument("--index", default="flat", choices=["flat", "ivfpq"])
+    p.add_argument("--gpu-index", action="store_true")
+    p.add_argument("--fp32", action="store_true", help="embedding model in FP32")
+    p.add_argument("--n-questions", type=int, default=1000)
+    p.add_argument("--n-distractors", type=int, default=0)
+    p.add_argument("--out", default="results/retrieval.jsonl")
+    args = p.parse_args()
 
-    passages, queries = load_squad_rag(a.n_questions, a.distractors)
-    r = Retriever(a.embed, fp16=not a.no_fp16, index_type=a.index, use_gpu_index=a.gpu_index)
+    passages, queries = load_squad_rag(args.n_questions, args.n_distractors)
+    retriever = Retriever(args.embed, fp16=not args.fp32,
+                          index_type=args.index, gpu_index=args.gpu_index)
 
-    torch.cuda.reset_peak_memory_stats()
     t0 = time.perf_counter()
-    r.build(passages)
-    build_s = time.perf_counter() - t0
+    retriever.build(passages)
+    build_time = time.perf_counter() - t0
 
-    embed_lat, search_lat, recalls, mrr = [], [], {1: [], 5: [], 10: []}, []
-    for q in queries:  # batch 1 = interactive scenario
-        torch.cuda.synchronize(); t = time.perf_counter()
-        e = r.embed([q["question"]], is_query=True)
-        torch.cuda.synchronize(); embed_lat.append(time.perf_counter() - t)
+    embed_times, search_times = [], []
+    hits = {1: [], 5: [], 10: []}
+    rr = []
+    for q in queries:
+        torch.cuda.synchronize()
         t = time.perf_counter()
-        _, ids = r.search(e, a.k)
-        search_lat.append(time.perf_counter() - t)
-        ret = ids[0].tolist()
-        for k in recalls:
-            recalls[k].append(recall_at_k(ret, q["gold_pid"], k))
-        mrr.append(reciprocal_rank(ret, q["gold_pid"]))
+        emb = retriever.embed([q["question"]], is_query=True)
+        torch.cuda.synchronize()
+        embed_times.append(time.perf_counter() - t)
 
-    res = {
-        "embed_model": a.embed, "index": a.index, "gpu_index": a.gpu_index,
-        "fp16": not a.no_fp16, "n_passages": len(passages), "n_queries": len(queries),
-        "index_build_s": build_s,
-        **{f"recall@{k}": float(np.mean(v)) for k, v in recalls.items()},
-        "mrr@10": float(np.mean(mrr)),
-        "embed_p50_ms": 1e3 * float(np.percentile(embed_lat, 50)),
-        "embed_p95_ms": 1e3 * float(np.percentile(embed_lat, 95)),
-        "search_p50_ms": 1e3 * float(np.percentile(search_lat, 50)),
-        "search_p95_ms": 1e3 * float(np.percentile(search_lat, 95)),
-        "peak_gpu_mem_mb": torch.cuda.max_memory_allocated() / 2**20,
+        t = time.perf_counter()
+        ids = retriever.search(emb, k=10)[0].tolist()
+        search_times.append(time.perf_counter() - t)
+
+        for k in hits:
+            hits[k].append(recall_at_k(ids, q["gold_pid"], k))
+        rr.append(reciprocal_rank(ids, q["gold_pid"]))
+
+    ms = lambda values, pct: 1000 * float(np.percentile(values, pct))
+    result = {
+        "embed_model": args.embed, "index": args.index, "gpu_index": args.gpu_index,
+        "fp16": not args.fp32, "n_passages": len(passages), "n_queries": len(queries),
         "gpu": torch.cuda.get_device_name(0),
+        "index_build_s": build_time,
+        "recall@1": float(np.mean(hits[1])),
+        "recall@5": float(np.mean(hits[5])),
+        "recall@10": float(np.mean(hits[10])),
+        "mrr@10": float(np.mean(rr)),
+        "embed_p50_ms": ms(embed_times, 50), "embed_p95_ms": ms(embed_times, 95),
+        "search_p50_ms": ms(search_times, 50), "search_p95_ms": ms(search_times, 95),
+        "gpu_mem_mb": torch.cuda.max_memory_allocated() / 2**20,
     }
-    print(json.dumps(res, indent=2))
-    with open(a.out, "a") as f:
-        f.write(json.dumps(res) + "\n")
+    print(json.dumps(result, indent=2))
+    with open(args.out, "a") as f:  # one JSON line per run
+        f.write(json.dumps(result) + "\n")
 
 
 if __name__ == "__main__":
