@@ -10,7 +10,7 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | Besoin, scénario, métriques | fait | README (assistant multi-utilisateurs, cibles TTFT/TPOT/qualité) |
 | Latence par étape | fait | `rag/pipeline.py` : embedding, recherche, prefill (TTFT), décodage (TPOT) |
 | Justifier le LLM | fait | MoE contre denses Qwen3.5-9B / 27B de même génération |
-| Justifier le modèle d'embedding | **en cours** | bge-small / base / large, qualité contre latence (`slurm/retrieval_models.slurm`) |
+| Justifier le modèle d'embedding | fait | bge-small / base / large, qualité contre latence (`slurm/retrieval_models.slurm`) |
 | Comparer les moteurs (vLLM, SGLang, llama.cpp) | vLLM et SGLang faits, **llama.cpp en cours** | `slurm/llamacpp.slurm`, compilé sur FT3 pour sm75 + sm80 |
 | Quantification INT8, INT4, FP8 | INT4 (GPTQ) et FP8 (2 GPU) faits ; **INT8 en cours** | 9B dans llama.cpp : BF16, Q8_0 (INT8), Q4_K_M (INT4) ; pas de checkpoint INT8 officiel pour vLLM |
 | Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait (1 cas restant) ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12, FT3 n'a que 3.10 : à justifier dans le rapport |
@@ -153,6 +153,24 @@ SGLang 2,5 s (9B) et 4,3 s (MoE).
   inconnue (BLAS du paquet faiss-gpu ?). Ne pas conclure sur le CPU en lot sans vérifier.
 - IVF-PQ à 1M sur CPU : 0,74 ms par requête, Recall@1 0,548 (comme à 100k).
 - Reste IVF-PQ à 1M sur GPU (le job a manqué de temps : construction de l'index longue).
+
+### Choix du modèle d'embedding (FAISS Flat GPU, 1 000 questions)
+
+| Modèle | Paramètres | Recall@1 | Recall@5 | MRR@10 | Embedding 1 requête A100 / T4 | Indexation corpus A100 / T4 | Mémoire |
+|---|---|---|---|---|---|---|---|
+| bge-small | 33M | 0,686 | 0,892 | 0,775 | 8,7 / 8,2 ms | 2,0 / 4,7 s | 0,6 Go |
+| bge-base | 110M | 0,701 | 0,906 | 0,789 | 8,9 / 8,2 ms | 1,8 / 7,7 s | 1,3 Go |
+| bge-large | 335M | 0,707 | 0,913 | 0,794 | 15,7 / 14,3 ms | 3,5 / 21,9 s | 2,1 Go |
+
+- Qualité identique sur les deux GPU (même calcul FP16), comme attendu.
+- **À 1 requête, l'embedding ne dépend ni du modèle (small/base) ni du GPU** : ~8 ms partout,
+  le T4 est même un peu plus rapide. Le temps vient du lancement des noyaux et du CPU
+  (tokenisation, Python), pas du calcul. Le GPU ne compte que pour l'indexation en lot :
+  T4 2,3× (small) à 6× (large) plus lent que l'A100.
+- Conséquence pour le choix : **bge-base apporte +1,5 point de Recall@1 sans coût de
+  latence** à 1 requête ; bge-large coûte 2× en latence pour +0,6 point. bge-base serait
+  le meilleur choix. Les mesures déjà faites gardent bge-small (le LLM domine la latence
+  et Recall@3 varie peu) ; à dire clairement dans le rapport.
 
 ### Ce qu'on en retient
 
