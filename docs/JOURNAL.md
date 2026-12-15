@@ -3,6 +3,21 @@
 Ordre chronologique. Chaque entrée : ce qui a été fait, pourquoi, et ce qu'on en retient.
 Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 
+## Couverture du sujet (point au 15/12 au soir)
+
+| Demande du sujet | État | Où / comment |
+|---|---|---|
+| Besoin, scénario, métriques | fait | README (assistant multi-utilisateurs, cibles TTFT/TPOT/qualité) |
+| Latence par étape | fait | `rag/pipeline.py` : embedding, recherche, prefill (TTFT), décodage (TPOT) |
+| Justifier le LLM | fait | MoE contre denses Qwen3.5-9B / 27B de même génération |
+| Justifier le modèle d'embedding | **en cours** | bge-small / base / large, qualité contre latence (`slurm/retrieval_models.slurm`) |
+| Comparer les moteurs (vLLM, SGLang, llama.cpp) | vLLM et SGLang faits, **llama.cpp en cours** | `slurm/llamacpp.slurm`, compilé sur FT3 pour sm75 + sm80 |
+| Quantification INT8, INT4, FP8 | INT4 (GPTQ) et FP8 (2 GPU) faits ; **INT8 en cours** | 9B dans llama.cpp : BF16, Q8_0 (INT8), Q4_K_M (INT4) ; pas de checkpoint INT8 officiel pour vLLM |
+| Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait (1 cas restant) ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12, FT3 n'a que 3.10 : à justifier dans le rapport |
+| Qualité préservée par les optimisations | fait | EM/F1/Recall pour chaque variante ; réponses enregistrées dans `results/answers/` |
+| Comparer des GPU d'architectures différentes | **en cours** | FT3 a des **T4** (Turing, partition `viz`) : embeddings et llama.cpp sur T4 contre A100 |
+| Bonus : Nsight / roofline | à faire | prefill du MoE 2× plus lent à expliquer |
+
 ## 15 décembre 2026
 
 ### Cadrage
