@@ -19,9 +19,12 @@
 GGUF=${GGUF:-Qwen3.5-9B-Q4_K_M.gguf}
 HF_MODEL=${HF_MODEL:-Qwen/Qwen3.5-9B}  # original model: name served + tokenizer of the load test
 TAG=${TAG:-llamacpp}
-# llama-server serves at most PARALLEL requests at once; each one gets 1024 tokens
-# of context (prompt ~700 + answer 64 in the load test).
+# llama-server serves at most PARALLEL requests at once. They share one KV cache
+# of PARALLEL*1024 tokens (--kv-unified): without it each request is capped at
+# 1024 tokens and the longest RAG prompts (~1300 tokens) are refused.
 PARALLEL=${PARALLEL:-64}
+# PIPELINE_ONLY=1: RAG pipeline only, no load test
+PIPELINE_ONLY=${PIPELINE_ONLY:-0}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -36,7 +39,7 @@ nvidia-smi
 # -ngl 99: every layer on the GPU. --jinja: model chat template (needed for
 # enable_thinking=False sent by the client).
 "$STORE/llama.cpp/build/bin/llama-server" -m "$STORE/gguf/$GGUF" --alias "$HF_MODEL" \
-    --port "$PORT" -ngl 99 -np "$PARALLEL" -c $((PARALLEL * 1024)) --jinja &
+    --port "$PORT" -ngl 99 -np "$PARALLEL" -c $((PARALLEL * 1024)) --kv-unified --jinja &
 SERVER_PID=$!
 trap 'kill $SERVER_PID 2>/dev/null' EXIT
 
@@ -55,6 +58,7 @@ python -m rag.pipeline --backend api --llm "$HF_MODEL" \
     --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG"
 
 # 2. Load test, same client and seeds as for vLLM and SGLang
+if [ "$PIPELINE_ONLY" = 1 ]; then exit 0; fi
 if ! kill -0 $SERVER_PID 2>/dev/null; then echo "llama.cpp server died during the RAG run"; exit 1; fi
 
 BENCH="vllm bench serve --backend openai --model $HF_MODEL --port $PORT --dataset-name random
