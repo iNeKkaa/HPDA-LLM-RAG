@@ -10,7 +10,7 @@
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=32  # FT3 rule: 32 CPUs per GPU
 #SBATCH --mem=64G
-#SBATCH --time=00:30:00
+#SBATCH --time=00:45:00
 #SBATCH --output=logs/vllm_%j.out
 #SBATCH --error=logs/vllm_%j.err
 
@@ -51,13 +51,19 @@ nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv
 python -m rag.pipeline --backend api --llm "$MODEL" \
     --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG"
 
-# 2. Load test. Input/output lengths match the RAG prompts (~3 passages + question
-#    ≈ 700 tokens, short answers); ignore-eos keeps the output length fixed.
-for C in 1 4 16 32 64; do
-    vllm bench serve --model "$MODEL" --port "$PORT" \
-        --dataset-name random --random-input-len 700 --random-output-len 64 \
-        --ignore-eos --num-prompts $((C * 8)) --max-concurrency "$C" \
-        --save-result --result-dir results/bench \
-        --result-filename "${TAG}_c${C}.json"
-done
+# 2. Load test. Input/output lengths match the RAG prompts (~3 passages + question,
+#    about 700 tokens, short answers); ignore-eos keeps the output length fixed.
+BENCH="vllm bench serve --model $MODEL --port $PORT --dataset-name random
+       --random-input-len 700 --random-output-len 64 --ignore-eos"
 
+# Warm-up, not saved: the first loaded requests trigger lazy initialisations
+$BENCH --num-prompts 64 --max-concurrency 16
+
+# 3 repetitions of each concurrency level, to check that results are stable
+for REP in 1 2 3; do
+    for C in 1 4 16 32 64; do
+        $BENCH --num-prompts $((C * 8)) --max-concurrency "$C" \
+            --save-result --result-dir results/bench \
+            --result-filename "${TAG}_c${C}_r${REP}.json"
+    done
+done
