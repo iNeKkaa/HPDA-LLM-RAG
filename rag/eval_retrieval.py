@@ -12,6 +12,7 @@ import json
 import time
 
 import numpy as np
+import faiss
 import torch
 
 from rag.data import load_squad_rag
@@ -80,6 +81,8 @@ def main():
         "search_p50_ms": ms(search_times, 50), "search_p95_ms": ms(search_times, 95),
         "batch_search_qps": len(queries) / batch_search_s,
         "gpu_mem_mb": torch.cuda.max_memory_allocated() / 2**20,
+        # CPU threads FAISS may use (CPU results depend on it)
+        "faiss_threads": faiss.omp_get_max_threads(),
     }
     print(json.dumps(result, indent=2))
     with open(args.out, "a") as f:  # one JSON line per run
