@@ -49,7 +49,7 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Top-k et cache de préfixe | k = 1, 3, 5, 10, cache de préfixe vLLM activé / désactivé | fait (session B) : k = 3 meilleur compromis TTFT ; cache de préfixe non mesurable sur le MoE hybride |
 | **Qwen4-35B-A3B** (demande du prof) | GGUF INT4 dans llama.cpp ; table Engram (n-grammes, ~20B paramètres) lue sur disque à la demande ou chargée en RAM CPU | fait (Antoine) : en RAM, TTFT 242 ms contre 899 sur disque |
 | Profilage | profileur PyTorch de vLLM, roofline (`python -m rag.roofline`) | fait (Antoine) : prefill du MoE à 13 % du pic |
-| Reranker | N = 0, 10, 20, 50 candidats reclassés, top 3 gardés | 1er run (bge-reranker-base) : dégrade le Recall@3 ; **relance avec ms-marco-MiniLM à lancer (session B)** |
+| Reranker | N candidats reclassés, top 3 ou top 1 gardés ; bge, MiniLM, Qwen3 0.6B/4B | test sur le top-20 : MiniLM Recall@1 0,85 en 16 ms (rentable), Qwen3 aussi précis mais 124-495 ms ; **pipeline complet à lancer (session B)** |
 | Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | fait (session B) : décodage −35 % sur du vrai RAG, TTFT +10 ms |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
@@ -108,13 +108,14 @@ attribué à l'autre session.
 | llama.cpp sur T4 | A | `slurm/llamacpp.slurm` | `results/bench/llamacpp-*-t4_*`, `results/pipeline.jsonl` | fait |
 | Qwen4 (Engram sur disque / en RAM CPU) | A | `slurm/llamacpp.slurm` | `results/pipeline.jsonl`, `results/bench/llamacpp-qwen4-*` | fait |
 | Profilage / roofline | A | `slurm/profile_vllm.slurm` | `results/profiling/` | fait |
-| Nsight Systems : où partent les ~40 ms hors GPU du MoE | A | `slurm/nsys_vllm.slurm` | `results/profiling/nsys_gaps.jsonl` | en cours |
+| Nsight Systems : où partent les ~40 ms hors GPU du MoE | A | `slurm/nsys_vllm.slurm` | `results/profiling/nsys_gaps.jsonl` | abandonné : vLLM se fige sous nsys (2 essais) ; limite dans le rapport |
+| Test reranker Qwen3 (0.6B, 4B) contre MiniLM sur le top-20 FAISS | A | job de test | `docs/JOURNAL.md`, `logs/rerank_test_qwen_*` | fait |
 | Cache de préfixe sur Qwen2.5-7B (repris du lot B1) | A | `slurm/topk_prefix.slurm` (`MODEL`, `TAG=vllm-7b-bf16`) | `results/pipeline_topk_prefix.jsonl` (tags `vllm-7b-bf16-k*`) | fait : 1 à 4 ms de gain |
 | Synthèse TTFT | A | `python -m rag.ttft_table` | `docs/JOURNAL.md`, `README.md` | fait |
 | Journal, diapos, documentation, synthèse du rapport | A | – | `docs/`, `README.md` | continu |
 | **B1. Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | fait |
 | **B2. Speculative decoding (MTP)** | **B** | `./slurm/run_spec_decoding.sh` | `results/pipeline_spec.jsonl`, `results/bench/vllm-moe-int4-mtp*`, `results/answers/vllm-moe-int4-mtp*`, `logs/vllm_*` de ces jobs | fait |
-| **B3. Reranker** | **B** | `./slurm/run_rerank.sh` (relance avec ms-marco-MiniLM, voir le journal) | `results/pipeline_rerank.jsonl`, `results/answers/vllm-moe-int4-rerank*-minilm*`, `logs/rerank_*` | **à relancer** |
+| **B3. Reranker** | **B** | `./slurm/run_rerank.sh` (3 lancements, voir plus bas) | `results/pipeline_rerank.jsonl`, `results/answers/vllm-moe-int4-rerank*`, `logs/rerank_*` | **à relancer** |
 | **B4. Embedding plus gros dans le pipeline** | **B** | `./slurm/run_embed_pipeline.sh` | `results/pipeline_embed.jsonl`, `results/answers/vllm-moe-int4-embed-*`, `logs/vllm_*` de ces jobs | **à lancer** |
 | **B5. Quantification du 7B dans vLLM** | **B** | `./slurm/run_quant7b.sh` | `results/pipeline_quant7b.jsonl`, `results/bench/vllm-7b-int*`, `results/answers/vllm-7b-int*`, `logs/vllm_*` de ces jobs | **à lancer** |
 | **B6. Figures du rapport par script** | **B** | `python -m rag.figures` (à écrire) | `rag/figures.py`, `docs/figures/` | **à faire** |
@@ -129,8 +130,18 @@ Ce que chaque lot apporte (priorité TTFT du prof) :
   bas pour un utilisateur ? Et que devient le débit sous charge ?
 - **B3** : reclasser 10 à 50 candidats avant le LLM : combien de qualité gagnée pour combien
   de millisecondes ajoutées avant le premier token ? 1er run avec bge-reranker-base :
-  il dégrade la recherche (voir le journal) ; **relancer** avec ms-marco-MiniLM (défaut
-  maintenant, `git pull` d'abord). Tags attendus : `vllm-moe-int4-rerank{10,20,50}-minilm`.
+  il dégrade la recherche (voir le journal). Test rapide fait en session A : MiniLM et
+  Qwen3 placent le bon passage 1er dans 85 % des cas (FAISS seul : 71 %). Question à
+  trancher dans le pipeline : **reclasser 20 candidats et n'envoyer qu'un passage** fait-il
+  gagner du TTFT perçu sans perdre de F1 ? `git pull` d'abord, puis 3 lancements :
+  ```bash
+  ./slurm/run_rerank.sh                                                         # MiniLM, top 3, N = 10 20 50
+  NS=20 TOPK=1 ./slurm/run_rerank.sh                                            # MiniLM, top 1
+  RERANKER=Qwen/Qwen3-Reranker-0.6B SUFFIX=-qwen3 NS=20 TOPK=1 ./slurm/run_rerank.sh   # Qwen3, top 1
+  ```
+  Tags attendus : `vllm-moe-int4-rerank{10,20,50}-minilm`, `vllm-moe-int4-rerank20-minilm-k1`,
+  `vllm-moe-int4-rerank20-qwen3-k1`. À comparer avec `vllm-moe-int4-k1-prefix-off` et
+  `vllm-moe-int4` (lot B1).
 - **B4** : bge-base et bge-large au lieu de bge-small. Le modèle d'embedding est sur le
   chemin du premier token : le Recall@3 et le F1 gagnés valent-ils les ms ajoutées ?
   Référence déjà mesurée : tag `vllm-moe-int4` (bge-small).
@@ -157,7 +168,7 @@ git clone https://github.com/iNeKkaa/HPDA-LLM-RAG.git && cd HPDA-LLM-RAG
 ./slurm/setup_env.sh                          # une fois, ~15 min (vLLM 0.19.1 dans $STORE/rag_venv)
 ./slurm/run_topk_prefix.sh                    # B1 : 2 jobs A100 (~30 min chacun)
 ./slurm/run_spec_decoding.sh                  # B2 : 2 jobs A100 (~40 min chacun)
-./slurm/run_rerank.sh                         # B3 : 1 job A100 (~30 min), relance MiniLM
+./slurm/run_rerank.sh                         # B3 : voir les 3 lancements plus haut
 ./slurm/run_embed_pipeline.sh                 # B4 : 2 jobs A100 (~20 min chacun)
 ./slurm/run_quant7b.sh                        # B5 : 2 jobs A100 (~40 min chacun)
 squeue -u $USER                               # suivi ; sorties dans logs/
