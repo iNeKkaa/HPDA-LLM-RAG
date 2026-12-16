@@ -33,6 +33,9 @@ export HF_HOME="$STORE/hf_cache"
 export VLLM_CACHE_ROOT="$STORE/vllm_cache"
 export TORCHINDUCTOR_CACHE_DIR="$STORE/torchinductor_cache"
 export TRITON_CACHE_DIR="$STORE/triton_cache"
+# Moteur vLLM dans le processus du serveur : sous nsys, le processus EngineCore
+# lancé à part restait bloqué au démarrage (GPU vide, 30 min sans log)
+export VLLM_ENABLE_V1_MULTIPROCESSING=0
 cd "$SLURM_SUBMIT_DIR"
 rm -rf "$OUTDIR"; mkdir -p "$OUTDIR"
 
