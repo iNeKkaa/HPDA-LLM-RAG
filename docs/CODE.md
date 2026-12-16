@@ -47,6 +47,8 @@ on veut chronométrer chaque étape nous-mêmes.
 | `rag/roofline.py` | roofline A100 | FLOPs et octets lus calculés à partir des poids réels (safetensors) |
 | `rag/gpu_gaps.py` | décomposition du TTFT (Nsight Systems) | calcul GPU, GPU en attente du CPU, temps hors GPU, requête par requête |
 | `rag/ttft_table.py` | synthèse orientée TTFT | TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; speedup contre la baseline |
+| `rag/configs.py` | phase 2 : choix des 3 configs d'un modèle | même règle pour Qwen4 et Qwen3.5 : meilleur TTFT perçu / TPOT / bout en bout, F1 au plus 3 points sous la référence |
+| `slurm/run_qwen4_configs.sh` | phase 2, Qwen4 : série 1 | un réglage llama.cpp ou pipeline à la fois par rapport à la référence |
 | `slurm/*.slurm` | une expérience = un job | le job lance le serveur, attend `/health`, lance le client, arrête le serveur |
 
 Règles de mesure codées partout : `torch.cuda.synchronize()` avant de lire l'horloge,

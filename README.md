@@ -39,18 +39,19 @@ Même jeu, graine fixe, pour toutes les variantes.
 
 | Étape | Variantes | État |
 |---|---|---|
-| Embedding | bge-small, bge-base, bge-large ; A100 et T4 | fait |
+| Embedding | bge-small, bge-base, bge-large ; A100 et T4 | fait : bge-large +4 points de F1 pour +5 ms dans le pipeline |
 | Recherche vectorielle | FAISS CPU / GPU, Flat / IVF-PQ, de 2k à 1M vecteurs, entraînement GPU | fait (cuVS impossible : Python ≥ 3.12 requis) |
 | LLM principal | Qwen3.5-35B-A3B (MoE, ~3B actifs) : GPTQ-Int4 sur 1 A100, FP8 sur 2 A100 | fait |
 | LLM de référence | Qwen3.5-9B BF16, Qwen3.5-27B GPTQ-Int4 ; Qwen2.5-7B pour l'effet du moteur | fait |
 | Moteur de service | transformers (baseline), vLLM, SGLang, llama.cpp (sur A100) | fait |
-| Quantification | BF16, FP8, INT8 (Q8_0), INT4 (GPTQ, Q4_K_M) | fait |
+| Quantification | BF16, FP8, INT8 (Q8_0, GPTQ), INT4 (GPTQ, AWQ, Q4_K_M) | fait : à INT4 égal, le 7B dense écrit plus vite que le MoE (5,8 contre 6,9 ms) |
 | Matériel | A100-PCIE-40GB contre T4 (Turing) : embeddings et llama.cpp | fait : décodage 4× plus lent sur T4 (bande passante) |
 | Top-k et cache de préfixe | k = 1, 3, 5, 10, cache de préfixe vLLM activé / désactivé | fait (session B) : k = 3 meilleur compromis TTFT ; cache de préfixe non mesurable sur le MoE hybride |
 | **Qwen4-35B-A3B** (demande du prof) | GGUF INT4 dans llama.cpp ; table Engram (n-grammes, ~20B paramètres) lue sur disque à la demande ou chargée en RAM CPU | fait (Antoine) : en RAM, TTFT 242 ms contre 899 sur disque |
 | Profilage | profileur PyTorch de vLLM, roofline (`python -m rag.roofline`) | fait (Antoine) : prefill du MoE à 13 % du pic |
-| Reranker | N candidats reclassés, top 3 ou top 1 gardés ; bge, MiniLM, Qwen3 0.6B/4B | test sur le top-20 : MiniLM Recall@1 0,85 en 16 ms (rentable), Qwen3 aussi précis mais 124-495 ms ; **pipeline complet à lancer (session B)** |
+| Reranker | N candidats reclassés, top 3 ou top 1 gardés ; bge, MiniLM, Qwen3 0.6B/4B | fait : MiniLM sur 20 candidats, F1 78,5 → 81,2 pour +13 ms ; Qwen3 aussi précis mais 124-495 ms ; top 1 en phase 2 |
 | Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | fait (session B) : décodage −35 % sur du vrai RAG, TTFT +10 ms |
+| **Phase 2 : 3 configs par modèle** | pro-TTFT, pro-TPOT, mid pour Qwen4 (A) et Qwen3.5 (B), puis charge et profilage | **en cours**, voir plus bas |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
 
@@ -73,8 +74,11 @@ TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; A100, 1 utilisate
 | Baseline : Qwen2.5-7B, transformers | **62 ms** | 9 ms | 143 ms | 1,00× | 74,5 |
 | Même 7B, vLLM | 68 ms | 17 ms | 118 ms | 1,21× | 73,9 |
 | Même 7B, vLLM, 5 passages (k = 5) | 90 ms | 17 ms | 144 ms | 1,00× | 77,4 |
-| MoE 35B-A3B INT4, vLLM (k = 3) | 112 ms | 14 ms | 133 ms | 1,07× | **78,5** |
-| MoE, 1 seul passage (k = 1) | 69 ms | 14 ms | **102 ms** | **1,40×** | 68,2 |
+| Même 7B INT4 (AWQ), vLLM | 70 ms | 12 ms | **99 ms** | **1,45×** | 72,6 |
+| MoE 35B-A3B INT4, vLLM (k = 3) | 112 ms | 14 ms | 133 ms | 1,07× | 78,5 |
+| MoE, 1 seul passage (k = 1) | 69 ms | 14 ms | 102 ms | 1,40× | 68,2 |
+| MoE + reranker MiniLM, 20 candidats | 125 ms | 27 ms | 148 ms | 0,97× | 81,2 |
+| MoE + embedding bge-large | 120 ms | 19 ms | 140 ms | 1,02× | 82,2 |
 | MoE + speculative decoding MTP | 123 ms | 14 ms | 149 ms | 0,96× | 78,3 |
 | MoE, llama.cpp | 215 ms | 10 ms | 257 ms | 0,56× | 78,8 |
 | Qwen4, llama.cpp, table en RAM | 252 ms | 10 ms | 333 ms | 0,43× | 68,2 |
@@ -86,8 +90,14 @@ TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; A100, 1 utilisate
   TTFT pèse lourd, et le coût fixe du RAG (9 à 17 ms) ne bouge pas (loi d'Amdahl).
 - **Seul levier qui réduit nettement le TTFT : moins de passages** (k = 1), au prix de
   10 points de F1. Le MoE achète +4 points de F1 avec ~45 ms de TTFT en plus.
-- Speculative decoding, reranker et 2 GPU allongent le TTFT : ils servent la génération,
-  la qualité ou la mémoire, pas le premier mot.
+- **La qualité s'achète en quelques ms avant le premier mot** : bge-large (+4 points de F1,
+  +5 ms) ou reranker MiniLM (+3 points, +13 ms). Le TTFT du LLM ne bouge pas (toujours 3
+  passages) ; seul le coût du RAG augmente.
+- **À INT4 égal, le 7B dense bat le MoE en vitesse** (TPOT 5,8 contre 6,9 ms, premier mot 58
+  contre 98 ms) : l'avance du MoE en TPOT venait de la quantification. Le MoE apporte la
+  qualité (+6 points de F1).
+- Speculative decoding et 2 GPU allongent le TTFT : ils servent la génération ou la
+  mémoire, pas le premier mot.
 - L'embedding ralentit quand il partage le GPU avec vLLM (13 à 19 ms contre ~9 ms).
 - Cache de préfixe (mesuré sur le 7B) : 1 à 4 ms de gain seulement, car dans un RAG seule la
   consigne système est commune aux questions. Le 7B avec 5 passages approche la qualité du
@@ -103,80 +113,116 @@ Chaque session écrit dans **ses propres fichiers de résultats** : aucun confli
 Avant de commencer et avant de pousser : `git pull --rebase`. Ne jamais lancer une tâche
 attribuée à l'autre session.
 
-## Phase 2 (17-18/12) : trois configurations par modèle, puis profilage
+## Phase 2 (17-18/12) : trois configurations par modèle, puis charge et profilage
+
+### Le but
 
 Chacun prend **un modèle** et cherche, en jouant sur les réglages, **trois configurations** :
 
-| Config | Ce qu'on optimise (1 utilisateur, pipeline, 195 questions) | Garde-fou qualité |
-|---|---|---|
-| **pro-TTFT** | TTFT perçu p50 le plus bas (embedding + recherche + reranker + TTFT) | F1 au plus 3 points sous la config de référence du modèle |
-| **pro-TPOT** | TPOT p50 le plus bas | idem |
-| **mid** | bout en bout p50 le plus bas (premier mot + écriture de la réponse) | idem |
+| Config | Ce qu'on optimise (1 utilisateur, pipeline, 195 questions) |
+|---|---|
+| **pro-TTFT** | TTFT perçu p50 le plus bas (embedding + recherche + reranker + TTFT du LLM) |
+| **pro-TPOT** | TPOT p50 le plus bas |
+| **mid** | bout en bout p50 le plus bas (premier mot + écriture de la réponse) |
 
-| Modèle | Qui | Moteur | Config de référence (déjà mesurée) | Résultats dans |
+**Garde-fou qualité** : une config n'est retenue que si son F1 est au plus **3 points sous
+celui de la référence du modèle**. Le choix se fait avec le même script des deux côtés :
+`python -m rag.configs <fichier> --ref <tag de la référence>`.
+
+| Modèle | Qui | Moteur | Référence (déjà mesurée) | Résultats dans |
 |---|---|---|---|---|
-| **Qwen4-35B-A3B** | **A (Antoine)** | llama.cpp (seul moteur qui le connaît sur FT3) | `llamacpp-qwen4-q4km-engram-ram` : TTFT perçu 252 ms, TPOT 10,4 ms, F1 68,2 | `results/configs_qwen4.jsonl` |
-| **Qwen3.5-35B-A3B** | **B (Nathan)** | vLLM (le plus rapide pour ce modèle ici) | `vllm-moe-int4` : TTFT perçu 112 ms, TPOT 6,9 ms, F1 78,5 | `results/configs_qwen35.jsonl` |
+| **Qwen4-35B-A3B** | **A (Antoine)** | llama.cpp (seul moteur qui le connaît sur FT3) | TTFT perçu 252 ms, TPOT 10,4 ms, F1 68,2 | `results/configs_qwen4.jsonl` |
+| **Qwen3.5-35B-A3B** | **B (Nathan)** | vLLM (le plus rapide pour ce modèle ici) | TTFT perçu 112 ms, TPOT 6,9 ms, F1 78,5 | `results/configs_qwen35.jsonl` |
 
-Règles communes, pour que les deux modèles restent comparables :
-- même pipeline (`rag.pipeline`, 200 questions, 5 d'échauffement, même graine), même A100 ;
-- **changer un réglage à la fois** par rapport à la référence, noter l'effet, puis combiner
-  les réglages gagnants ;
-- tag explicite : `<moteur>-<modèle>-<réglage>`, p. ex. `llamacpp-qwen4-q3kxl-k1` ;
-- noter dans le journal la commande exacte de chaque config retenue ;
-- le F1 de Qwen4 est pénalisé par son style (phrases complètes) : le garde-fou se compare
-  à **sa propre** référence, pas à Qwen3.5.
+L'angle de chaque modèle dans le rapport :
+- **Qwen3.5** : jusqu'où pousser un MoE sur un moteur de service optimisé (vLLM) pour le
+  premier utilisateur, sans perdre en qualité.
+- **Qwen4** : comment **déployer une architecture nouvelle** sur un GPU. Sa table Engram
+  (11,5 Go) vit en RAM CPU : où la placer, comment la quantifier, est-ce que sa couche MTP
+  aide. Ça couvre la piste de l'énoncé « partage de la mémoire entre les composants »
+  (ici entre GPU et CPU). Son F1 est pénalisé par son style (phrases complètes) : on le
+  compare à **sa propre** référence, pas à Qwen3.5.
 
-Une fois les 3 configs trouvées : **profilage** de chacune (où va le temps : prefill,
-decode, hors GPU), puis comparaison Qwen4 / Qwen3.5 dans le rapport.
+### Les règles communes (pour que les deux modèles restent comparables)
+
+1. Même pipeline (`rag.pipeline`, 200 questions, 5 d'échauffement, même graine), même A100.
+2. **Remesurer la référence dans la même série** (tag `...-ref`), puis **changer un seul
+   réglage à la fois**.
+3. Combiner ensuite les réglages gagnants, et mesurer chaque combinaison.
+4. Tag explicite : `<moteur>-<modèle>-<réglage>`, p. ex. `llamacpp-qwen4-k1`.
+5. Pipeline seul (`PIPELINE_ONLY=1`) pendant la recherche : plus rapide.
+6. **Les 3 configs finales passent ensuite le test de charge** (1 → 64 utilisateurs, même
+   commande sans `PIPELINE_ONLY`) : le besoin du projet parle de plusieurs utilisateurs, et
+   à 1 utilisateur le TPOT est déjà loin de la limite de 50 ms.
+7. Puis **profilage** des 3 configs finales : où va le temps (prefill, décodage, hors GPU).
+   llama.cpp : Nsight Systems (`nsys profile` sur `llama-server` : pas de processus Python
+   séparé, contrairement à vLLM où nsys a bloqué). vLLM : profileur PyTorch
+   (`slurm/profile_vllm.slurm`, qui a marché).
+8. Noter dans [docs/JOURNAL.md](docs/JOURNAL.md) la commande exacte de chaque config retenue.
+
+### Calendrier
+
+| Quand | Quoi |
+|---|---|
+| 17/12 | recherche des configs (un réglage à la fois, puis combinaisons) |
+| 18/12 matin | test de charge et profilage des 3 configs finales, pour chaque modèle |
+| 18/12 après-midi | **gel des expériences** ; résultats dans le journal ; rédaction |
+| 19/12 | rapport et figures |
+| 20/12 | relecture et rendu |
+
+### Lancer une config
+
+`slurm/llamacpp.slurm` (Qwen4) et `slurm/vllm.slurm` (Qwen3.5) acceptent :
+`EXTRA_ARGS` (options du serveur), `PIPE_ARGS` (options du pipeline : `--top-k`,
+`--rerank-candidates`, `--embed`), `TAG`, `OUT`, `PIPELINE_ONLY=1`. llama.cpp accepte aussi
+`PARALLEL` (requêtes servies à la fois) et `CTX` (taille du KV cache en tokens).
+Exemple pour Qwen3.5 :
+```bash
+export MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4 OUT=results/configs_qwen35.jsonl PIPELINE_ONLY=1
+TAG=vllm-moe-int4-ref sbatch --export=ALL slurm/vllm.slurm
+TAG=vllm-moe-int4-rr20-k1 PIPE_ARGS="--rerank-candidates 20 --top-k 1" sbatch --export=ALL slurm/vllm.slurm
+```
 
 ### Tâches A : Qwen4 sur llama.cpp (Antoine)
 
-Leviers, à tester un par un (options vérifiées dans le code de llama.cpp compilé sur FT3) :
+Série 1, sans téléchargement : `./slurm/run_qwen4_configs.sh` (9 jobs : référence, k = 1,
+k = 5, reranker → 1 passage, MTP, gros lots de prefill, flash attention coupée, KV cache
+8 bits, 1 requête à la fois). Options vérifiées dans le code de llama.cpp compilé sur FT3.
 
 | Levier | Joue sur | Comment |
 |---|---|---|
-| Nombre de passages k (1, 3, 5) | TTFT (prompt plus court) | `rag.pipeline --top-k` |
-| Reranker MiniLM, 20 candidats → 1 passage | TTFT sans perdre le bon passage | `--rerank-candidates 20 --top-k 1` |
-| Embedding bge-large | qualité (+4 points de F1 sur Qwen3.5 pour +5 ms) | `--embed BAAI/bge-large-en-v1.5` |
-| Quantification des poids : UD-Q3_K_XL (19,4 Go), UD-IQ4_XS (20,5), UD-Q4_K_M (23,7, déjà là), UD-Q5_K_M (27,0) | TPOT (octets lus) contre qualité | GGUF unsloth à télécharger dans `$STORE/gguf` |
-| Quantification de la table Engram : IQ4_NL (11,5 Go, actuel), Q5_1 (15,4), Q8_0 (21,8) | qualité ; RAM CPU, pas de GPU | dossier `engram/` du dépôt unsloth |
-| MTP : la couche « multi-token » de Qwen4 propose plusieurs tokens d'avance | TPOT | `--mtp` + GGUF `MTP/mtp-Qwen4-35B-A3B-Q4_K.gguf` (1,6 Go) |
-| Flash attention | TTFT et TPOT | `--flash-attn` |
-| Taille de lot du prefill | TTFT | `--batch-size`, `--ubatch-size` |
-| KV cache en 8 bits | TPOT, mémoire | `--cache-type-k q8_0 --cache-type-v q8_0` |
-| Une seule requête à la fois | TTFT / TPOT à 1 utilisateur (KV cache plus petit) | `PARALLEL=1` |
-| Table Engram en RAM (obligatoire) | tout | `--lazy-mode off` (sinon lue sur disque : TTFT ×3,7) |
+| Nombre de passages k (1, 3, 5) | TTFT (prompt plus court) | `PIPE_ARGS="--top-k 1"` |
+| Reranker MiniLM, 20 candidats → 1 passage | TTFT sans perdre le bon passage | `PIPE_ARGS="--rerank-candidates 20 --top-k 1"` |
+| Embedding bge-large | qualité | `PIPE_ARGS="--embed BAAI/bge-large-en-v1.5"` |
+| MTP : la couche « multi-token » de Qwen4 propose des tokens d'avance | TPOT | `--spec-type draft-mtp --spec-draft-n-max 2` (couche déjà dans nos GGUF ; une version plus récente existe : `MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf`, 2 Go, avec `-md`) |
+| Taille de lot du prefill (défaut 512 tokens, nos prompts en font ~560) | TTFT | `--batch-size 2048 --ubatch-size 2048` |
+| Flash attention (défaut : auto) | TTFT, TPOT | `--flash-attn on` / `off` |
+| KV cache en 8 bits | TPOT, mémoire | `--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0` |
+| Une seule requête servie à la fois | TTFT / TPOT à 1 utilisateur | `PARALLEL=1 CTX=4096` |
+| Quantification des poids : UD-Q3_K_XL (19,4 Go), UD-IQ4_XS (20,5), UD-Q4_K_M (23,7, actuel), UD-Q5_K_M (27,0) | TPOT contre qualité | série 2, à télécharger depuis `unsloth/Qwen4-35B-A3B-GGUF` dans `$STORE/gguf` |
+| Quantification de la table Engram : IQ4_NL (11,5 Go, actuel), Q5_1 (15,4), Q8_0 (21,8) | qualité ; RAM CPU seulement | série 2, dossier `engram/` du même dépôt |
+| Table Engram en RAM | tout | **toujours** `--lazy-mode off` (sinon lue sur disque : TTFT ×3,7) |
 
 ### Tâches B : Qwen3.5-35B-A3B sur vLLM (Nathan)
 
-Beaucoup de leviers sont déjà mesurés (lots B1 à B5) : partir de ces résultats.
+Beaucoup de leviers sont déjà mesurés (lots B1 à B5) : repartir de ces résultats, puis
+remesurer la référence et les meilleurs réglages dans `results/configs_qwen35.jsonl`.
 
-| Levier | Joue sur | Déjà mesuré |
+| Levier | Joue sur | Déjà mesuré / comment |
 |---|---|---|
-| Nombre de passages k | TTFT | lot B1 : k = 1 donne 55 ms de TTFT, F1 68 |
-| Reranker MiniLM, 20 candidats → **1 passage** | TTFT sans perdre le bon passage | **à faire** : `NS=20 TOPK=1 ./slurm/run_rerank.sh` (et Qwen3-Reranker-0.6B : `RERANKER=Qwen/Qwen3-Reranker-0.6B SUFFIX=-qwen3 NS=20 TOPK=1 ./slurm/run_rerank.sh`) |
+| Nombre de passages k | TTFT | lot B1 : k = 1 → 55 ms de TTFT, F1 68 (hors garde-fou) |
+| Reranker MiniLM, 20 candidats → **1 passage** | TTFT sans perdre le bon passage | **à faire** : `PIPE_ARGS="--rerank-candidates 20 --top-k 1"` ; aussi avec Qwen3-Reranker-0.6B (`--reranker Qwen/Qwen3-Reranker-0.6B`, à télécharger d'abord) |
 | Embedding bge-large | qualité | lot B4 : F1 82,2 pour +5 ms |
-| MTP (speculative decoding) | TPOT | lot B2 : 6,9 → 4,5 ms, TTFT +7 à 11 ms |
-| INT4 (GPTQ) contre FP8 sur 2 GPU | TPOT, mémoire | FP8 : TPOT 6,2 ms mais 2 GPU |
-| Taille des morceaux de prefill (chunked prefill) | TTFT | à tester : `--max-num-batched-tokens` |
-| CUDA graphs / mode eager | TPOT | défaut = CUDA graphs ; `--enforce-eager` pour comparer |
-| Part de mémoire GPU réservée | partage avec l'embedding | `--gpu-memory-utilization` (0,85 aujourd'hui) |
-
-Lancement d'une config : `slurm/vllm.slurm` (Qwen3.5) et `slurm/llamacpp.slurm` (Qwen4)
-acceptent `EXTRA_ARGS` (options du serveur), `PIPE_ARGS` (options du pipeline : `--top-k`,
-`--rerank-candidates`, `--embed`), `TAG`, `OUT` et `PIPELINE_ONLY=1` (pipeline seul, sans
-test de charge : plus rapide pour comparer des configs). Exemple :
-```bash
-export MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4 TAG=vllm-moe-int4-rerank20-k1 OUT=results/configs_qwen35.jsonl \
-       PIPELINE_ONLY=1 PIPE_ARGS="--rerank-candidates 20 --top-k 1"
-sbatch --export=ALL slurm/vllm.slurm
-```
+| MTP (speculative decoding) | TPOT | lot B2 : 6,9 → 4,5 ms, TTFT +7 à 11 ms (voir `slurm/run_spec_decoding.sh`) |
+| INT4 (GPTQ) contre FP8 sur 2 GPU | TPOT, mémoire | FP8 : TPOT 6,2 ms, mais 2 GPU |
+| Taille des morceaux de prefill (chunked prefill) | TTFT | à tester : `EXTRA_ARGS="--max-num-batched-tokens 2048"` (et 8192) |
+| CUDA graphs / mode eager | TPOT | défaut = CUDA graphs ; `EXTRA_ARGS="--enforce-eager"` pour comparer |
+| Part de mémoire GPU réservée par vLLM | partage du GPU avec l'embedding (13 à 19 ms à côté de vLLM, 9 seul) | `GPU_UTIL=0.70` contre 0,85 (défaut) |
 
 ### Restent aussi (session A, après les configs)
 - Section du rapport « partage de la mémoire GPU entre les composants » (piste de
-  l'énoncé non encore traitée) : qui occupe quoi sur les 40 Go, et l'embedding ralenti à
-  côté de vLLM (9 → 13-19 ms).
+  l'énoncé) : qui occupe quoi sur les 40 Go, l'embedding ralenti à côté de vLLM, la table
+  Engram de Qwen4 en RAM CPU.
 - TensorRT-LLM (cité par l'énoncé) : non testé, à justifier dans le rapport.
 - Rapport : plan dans [report/PLAN.md](report/PLAN.md).
 
