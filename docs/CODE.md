@@ -57,7 +57,7 @@ journal.
 |---|---|
 | transformers → **vLLM** (Qwen2.5-7B BF16) | TPOT 22,2 → 12,6 ms (×1,8). vLLM atteint ~78 % de la bande passante, transformers ~44 % |
 | vLLM ↔ **SGLang** (MoE INT4, 9B BF16) | égalité à 1 utilisateur ; SGLang meilleur jusqu'à 16 ; au-delà SGLang limite les requêtes en cours (TPOT bas, file d'attente), vLLM garde plus de débit |
-| vLLM ↔ **llama.cpp** (GGUF) | décodage proche à 1 utilisateur, prefill ~4× plus lent ; montée en charge : mesures en cours (voir § 4) |
+| vLLM ↔ **llama.cpp** (GGUF) | décodage équivalent à 1 utilisateur (MoE : 6,6 contre 7,5 ms), prefill ~2× plus lent ; sous charge vLLM sert ~4× plus (846 contre 218 tok/s à 64 utilisateurs) |
 
 ### 3.2 Quantification (réduire les octets lus par token)
 
@@ -65,7 +65,7 @@ journal.
 |---|---|
 | MoE en **GPTQ-INT4** sur 1 GPU | 21 Gio de poids ; TPOT 6,9 ms |
 | MoE en **FP8** sur 2 GPU (tensor parallel) | TPOT 6,2 ms mais 2 GPU : deux fois moins efficace par GPU. Sur Ampere le FP8 n'est qu'un format de stockage (W8A16) |
-| 9B dans llama.cpp : **BF16 → Q8_0 (INT8) → Q4_K_M (INT4)** | TPOT 13,7 → 9,1 → 7,5 ms ; F1 62,9 → 63,3 → 59,7. INT8 sans perte, INT4 −3 points |
+| 9B dans llama.cpp : **BF16 → Q8_0 (INT8) → Q4_K_M (INT4)** | à 1 utilisateur TPOT 13,6 → 9,0 → 7,5 ms ; sous charge l'inverse (312 → ~215 tok/s, la déquantification coûte du calcul) ; F1 62,9 → 63,6 → 59,7 : INT8 sans perte, INT4 −3 points |
 
 ### 3.3 Architecture du modèle
 
