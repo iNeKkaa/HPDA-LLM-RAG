@@ -25,7 +25,7 @@ lancer k1        ""                                                 "--top-k 1"
 lancer k5        ""                                                 "--top-k 5"
 lancer rr20-k1   ""                                                 "--rerank-candidates 20 --top-k 1"   # MiniLM
 lancer mtp2      "--spec-type draft-mtp --spec-draft-n-max 2"        ""   # couche MTP déjà dans le GGUF
-lancer ub2048    "--batch-size 2048 --ubatch-size 2048"             ""   # prompt traité en un seul lot (défaut 512)
+lancer ub1024    "--ubatch-size 1024"                               ""   # prompt (~560 tokens) en un seul lot (défaut 512) ; 2048 : 13 Go de tampons, ne tient pas
 lancer fa-off    "--flash-attn off"                                 ""   # le défaut est « auto »
 lancer kv8       "--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0" ""
 (export PARALLEL=1 CTX=4096; lancer np1 "" "")                      # une seule requête servie à la fois

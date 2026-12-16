@@ -196,7 +196,7 @@ k = 5, reranker → 1 passage, MTP, gros lots de prefill, flash attention coupé
 | Reranker MiniLM, 20 candidats → 1 passage | TTFT sans perdre le bon passage | `PIPE_ARGS="--rerank-candidates 20 --top-k 1"` |
 | Embedding bge-large | qualité | `PIPE_ARGS="--embed BAAI/bge-large-en-v1.5"` |
 | MTP : la couche « multi-token » de Qwen4 propose des tokens d'avance | TPOT | `--spec-type draft-mtp --spec-draft-n-max 2` (couche déjà dans nos GGUF ; une version plus récente existe : `MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf`, 2 Go, avec `-md`) |
-| Taille de lot du prefill (défaut 512 tokens, nos prompts en font ~560) | TTFT | `--batch-size 2048 --ubatch-size 2048` |
+| Taille de lot du prefill (défaut 512 tokens, nos prompts en font ~560) | TTFT | `--ubatch-size 1024` (2048 : 13 Go de tampons de calcul, mémoire GPU insuffisante) |
 | Flash attention (défaut : auto) | TTFT, TPOT | `--flash-attn on` / `off` |
 | KV cache en 8 bits | TPOT, mémoire | `--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0` |
 | Une seule requête servie à la fois | TTFT / TPOT à 1 utilisateur | `PARALLEL=1 CTX=4096` |
