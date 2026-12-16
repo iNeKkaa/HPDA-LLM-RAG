@@ -280,6 +280,21 @@ d'un coup.
   avouer** : le 7B est en BF16 et le MoE en INT4, une partie de l'écart vient donc de la
   quantification (un 7B INT4 lirait ~5 Go). Le lot B5 (7B INT4 dans vLLM) sépare les deux effets.
 
+- **« FP16 ou BF16, quelle différence ? »** Les deux font 16 bits. FP16 : 5 bits d'exposant,
+  10 de mantisse, plus précis mais déborde au-delà de 65 504. BF16 : 8 bits d'exposant comme
+  FP32, 7 de mantisse, énorme plage, moins précis. Les LLM sont en BF16 (pas de débordement
+  dans les activations) ; FP16 pour les petits modèles (embedding, reranker) et sur le T4,
+  qui ne gère pas BF16. Même vitesse sur l'A100.
+- **« MTP 1, c'est comme pas de MTP ? »** Non. MTP N = le modèle devine N tokens d'avance
+  avec une petite tête, et les vérifie au passage suivant : jusqu'à N + 1 tokens par passage.
+  Vérifier un token de plus est presque gratuit (le décodage est limité par la lecture des
+  poids). Qwen3.5 : TPOT 6,9 → 5,9 (MTP 1) → 4,5 ms (MTP 3). Qwen4 : 10,4 → 7,8 (MTP 2) →
+  7,2 ms (MTP 3). Coûts : TTFT un peu plus long, et débit en baisse sous charge (tokens
+  refusés = calcul perdu).
+- **« Pourquoi télécharger Qwen4 en BF16 pour quantifier ? »** On quantifie à partir des poids
+  d'origine. Le preset (UD-Q4_K_M) est déjà arrondi : requantifier du 4 bits en 4 bits ne
+  ferait qu'ajouter des erreurs.
+
 ## 7. Ce qu'on ne sait pas (et comment le dire)
 
 - **Pourquoi bge-reranker-base dégrade** : « Vérifié en FP32, sur CPU, en appel direct :
