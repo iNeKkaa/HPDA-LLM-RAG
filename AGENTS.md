@@ -26,6 +26,9 @@ question → embedding (bge-small) → recherche FAISS (top 3) → prompt ~560 t
 - Modèle principal : `Qwen/Qwen3.5-35B-A3B` (MoE, 256 experts, 8 actifs, ~3B actifs).
 - Références denses de même génération : `Qwen/Qwen3.5-9B`, `Qwen/Qwen3.5-27B-GPTQ-Int4`.
 - `Qwen/Qwen2.5-7B-Instruct` : baseline naïve dans transformers (effet du moteur).
+  **Volontaire, ne pas le retirer** : même modèle dans transformers et dans vLLM, c'est ce
+  qui mesure l'effet du moteur (22,2 → 12,6 ms par token). Il ne sert pas aux comparaisons
+  de qualité entre modèles (génération plus ancienne : on utilise les Qwen3.5 pour ça).
 
 ## Organisation du code
 
