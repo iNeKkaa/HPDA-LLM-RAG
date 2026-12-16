@@ -1,6 +1,8 @@
 #!/bin/bash
-# Phase 2, Qwen4 (session A) : série 1, un réglage à la fois par rapport à la référence.
-# Pipeline RAG seul (1 utilisateur, 195 questions mesurées), aucun téléchargement nécessaire.
+# Phase 2, Qwen4 (session A). Pipeline RAG seul (1 utilisateur, 195 questions mesurées),
+# aucun téléchargement nécessaire.
+#   ./slurm/run_qwen4_configs.sh 1   série 1 : un réglage à la fois par rapport à la référence
+#   ./slurm/run_qwen4_configs.sh 2   série 2 : combinaisons des réglages gagnants de la série 1
 # Résultats : results/configs_qwen4.jsonl et results/answers/llamacpp-qwen4-*.jsonl
 # Après coup : python -m rag.configs results/configs_qwen4.jsonl --ref llamacpp-qwen4-ref
 set -e
@@ -20,14 +22,27 @@ lancer() {  # $1 = suffixe du tag, $2 = options du serveur en plus, $3 = options
         sbatch --export=ALL --time=01:00:00 --job-name="q4-$1" slurm/llamacpp.slurm
 }
 
-lancer ref       ""                                                 ""   # référence remesurée dans la même série
-lancer k1        ""                                                 "--top-k 1"
-lancer k5        ""                                                 "--top-k 5"
-lancer rr20-k1   ""                                                 "--rerank-candidates 20 --top-k 1"   # MiniLM
-lancer mtp2      "--spec-type draft-mtp --spec-draft-n-max 2"        ""   # couche MTP déjà dans le GGUF
-lancer ub1024    "--ubatch-size 1024"                               ""   # prompt (~560 tokens) en un seul lot (défaut 512) ; 2048 : 13 Go de tampons, ne tient pas
-lancer fa-off    "--flash-attn off"                                 ""   # le défaut est « auto »
-lancer kv8       "--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0" ""
-(export PARALLEL=1 CTX=4096; lancer np1 "" "")                      # une seule requête servie à la fois
+RR1="--rerank-candidates 20 --top-k 1"                  # reranker MiniLM, 1 seul passage envoyé
+MTP="--spec-type draft-mtp --spec-draft-n-max"           # + nombre de tokens proposés d'avance
+
+if [ "${1:-1}" = 1 ]; then
+    lancer ref       ""                                                 ""   # référence remesurée dans la même série
+    lancer k1        ""                                                 "--top-k 1"
+    lancer k5        ""                                                 "--top-k 5"
+    lancer rr20-k1   ""                                                 "--rerank-candidates 20 --top-k 1"   # MiniLM
+    lancer mtp2      "--spec-type draft-mtp --spec-draft-n-max 2"        ""   # couche MTP déjà dans le GGUF
+    lancer ub1024    "--ubatch-size 1024"                               ""   # prompt (~560 tokens) en un seul lot (défaut 512) ; 2048 : 13 Go de tampons, ne tient pas
+    lancer fa-off    "--flash-attn off"                                 ""   # le défaut est « auto »
+    lancer kv8       "--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0" ""
+    (export PARALLEL=1 CTX=4096; lancer np1 "" "")                      # une seule requête servie à la fois
+else
+    # Série 1 (16/12) : reranker -> 1 passage = TTFT -92 ms et F1 +1,3 ; MTP = TPOT -25 % ;
+    # 1 requête à la fois = TTFT -30 ms ; KV 8 bits et k = 5 n'apportent rien.
+    (export PARALLEL=1 CTX=4096; lancer rr20-k1-np1      ""          "$RR1")   # candidat pro-TTFT
+    (export PARALLEL=1 CTX=4096; lancer mtp2-np1         "$MTP 2"    "")       # candidat pro-TPOT
+    lancer mtp3              "$MTP 3"    ""                                     # 3 tokens d'avance au lieu de 2
+    lancer rr20-k1-mtp2      "$MTP 2"    "$RR1"                                 # candidat mid
+    (export PARALLEL=1 CTX=4096; lancer rr20-k1-mtp2-np1 "$MTP 2"    "$RR1")   # tout combiné
+fi
 
 echo "Suivi : squeue -u \$USER   |   journaux : logs/llamacpp_<job>.out"
