@@ -29,6 +29,45 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
   et prompt rallongé que le prefill doit traiter.
 - Ajouter **Qwen4-35B-A3B** et expliquer dans le rapport **pourquoi il pèse si lourd**.
 
+### Synthèse orientée TTFT (`python -m rag.ttft_table`)
+
+TTFT perçu = embedding + recherche + reranker + TTFT du LLM (somme des médianes), A100
+sauf mention, 1 utilisateur, 195 questions. Speedup sur le bout en bout p50 par rapport à
+la baseline.
+
+| Variante | TTFT perçu p50 | dont RAG | TTFT du LLM | Bout en bout p50 | Speedup | F1 |
+|---|---|---|---|---|---|---|
+| Baseline : Qwen2.5-7B, transformers | 62 ms | 9 ms (14 %) | 54 ms | 143 ms | 1,00× | 74,5 |
+| Même 7B, vLLM | 68 ms | 17 ms (24 %) | 51 ms | 118 ms | 1,21× | 73,9 |
+| Qwen3.5-9B, vLLM | 83 ms | 17 ms (21 %) | 65 ms | 196 ms | 0,73× | 63,5 |
+| MoE 35B-A3B INT4, vLLM (k = 3) | 112 ms | 14 ms (12 %) | 98 ms | 133 ms | 1,07× | 78,5 |
+| MoE, 1 seul passage (k = 1) | 69 ms | 14 ms (20 %) | 55 ms | 102 ms | 1,40× | 68,2 |
+| MoE + speculative decoding MTP (3) | 123 ms | 14 ms (11 %) | 109 ms | 149 ms | 0,96× | 78,3 |
+| MoE + reranker bge, 20 candidats | 131 ms | 34 ms (26 %) | 98 ms | 153 ms | 0,94× | 63,0 |
+| MoE FP8 sur 2 GPU | 127 ms | 12 ms (10 %) | 115 ms | 147 ms | 0,97× | 78,3 |
+| MoE, SGLang | 259 ms | 10 ms (4 %) | 249 ms | 294 ms | 0,49× | 78,8 |
+| MoE Q4_K_M, llama.cpp | 215 ms | 10 ms (5 %) | 206 ms | 257 ms | 0,56× | 78,8 |
+| Qwen4, llama.cpp, table en RAM | 252 ms | 10 ms (4 %) | 242 ms | 333 ms | 0,43× | 68,2 |
+| Qwen3.5-27B INT4, vLLM | 228 ms | 19 ms (9 %) | 209 ms | 398 ms | 0,36× | 75,6 |
+| Qwen3.5-9B Q4_K_M, llama.cpp, T4 | 617 ms | 9 ms (2 %) | 608 ms | 928 ms | 0,15× | 60,1 |
+
+Ce qu'on en retient (réponse à la remarque du prof sur le speedup) :
+- **Pour le premier mot, la baseline est déjà la meilleure** (62 ms perçus). Le prefill est
+  limité par le calcul et transformers fait déjà de bons GEMM cuBLAS : vLLM n'y gagne rien
+  (54 → 51 ms). vLLM accélère le décodage (22,2 → 12,6 ms par token), pas le premier token.
+- **Le speedup de bout en bout plafonne à 1,2–1,4×** : les réponses SQuAD font ~13 tokens,
+  donc le TTFT pèse lourd dans le total, et le coût fixe du RAG (9 à 17 ms d'embedding +
+  recherche) ne bouge pas (loi d'Amdahl). Seul levier qui réduit nettement le TTFT :
+  donner moins de passages (k = 1 : 55 ms), au prix de 10 points de F1.
+- **Le MoE achète la qualité (+4 points de F1) avec du TTFT** : 98 ms contre 51, à cause de
+  son prefill peu efficace (13 % du pic, voir le profilage) et de ~40 ms hors GPU.
+- Speculative decoding, reranker et 2 GPU allongent le TTFT : ils servent la génération, la
+  qualité ou la mémoire, pas le premier mot.
+- L'embedding est plus lent quand il partage le GPU avec vLLM (13 à 19 ms) qu'à côté de
+  llama.cpp ou SGLang (9 à 10 ms) ou seul (8,7 ms) : les deux se disputent le GPU.
+- Choix selon le besoin : TTFT minimal → 7B dense (vLLM pour le débit) ; qualité à TTFT
+  raisonnable (~110 ms) → MoE INT4 sur vLLM, k = 3.
+
 ### Qwen4-35B-A3B : pourquoi 57B paramètres pour un « 35B »
 
 Lu dans `config.json` et `model.safetensors.index.json` (Qwen/Qwen4-35B-A3B) :

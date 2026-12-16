@@ -45,6 +45,8 @@ on veut chronométrer chaque étape nous-mêmes.
 | `rag/profile_requests.py` | requêtes envoyées pendant le profilage | vraies requêtes RAG ; phase prefill (1 token) ou décodage (128 tokens) |
 | `rag/kernels.py` | temps GPU par famille de noyaux | lit les traces du profileur PyTorch de vLLM ; classement par motif dans le nom du noyau |
 | `rag/roofline.py` | roofline A100 | FLOPs et octets lus calculés à partir des poids réels (safetensors) |
+| `rag/gpu_gaps.py` | décomposition du TTFT (Nsight Systems) | calcul GPU, GPU en attente du CPU, temps hors GPU, requête par requête |
+| `rag/ttft_table.py` | synthèse orientée TTFT | TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; speedup contre la baseline |
 | `slurm/*.slurm` | une expérience = un job | le job lance le serveur, attend `/health`, lance le client, arrête le serveur |
 
 Règles de mesure codées partout : `torch.cuda.synchronize()` avant de lire l'horloge,

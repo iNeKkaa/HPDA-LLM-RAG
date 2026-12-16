@@ -47,6 +47,8 @@ rag/reranker.py       reranker cross-encoder optionnel (--rerank-candidates du p
 rag/profile_requests.py  requêtes envoyées pendant le profilage (slurm/profile_vllm.slurm)
 rag/kernels.py        temps GPU par famille de noyaux, à partir des traces du profileur
 rag/roofline.py       roofline A100 à partir de results/profiling/kernels.jsonl
+rag/gpu_gaps.py       décomposition du TTFT à partir d'une trace Nsight Systems
+rag/ttft_table.py     tableau de synthèse orienté TTFT : python -m rag.ttft_table
 slurm/                scripts FT3 (installation, jobs)
 results/              résultats bruts (JSONL, JSON de vllm bench)
 logs/                 sorties des jobs SLURM gardées comme preuves
