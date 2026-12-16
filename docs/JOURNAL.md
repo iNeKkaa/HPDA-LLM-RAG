@@ -92,7 +92,7 @@ en une seule passe. MoE INT4 sur vLLM :
 |---|---|---|---|
 | Pipeline RAG : TTFT p50 | 98 ms | 105 ms | 109 ms |
 | Pipeline RAG : TPOT p50 | 6,9 ms | 5,9 ms | **4,5 ms** |
-| Pipeline RAG : bout en bout p50 / p95 | 133 / 287 ms | 142 / 255 ms | 149 / 217 ms |
+| Pipeline RAG : bout en bout p50 / p95 | 133 / 267 ms | 142 / 255 ms | 149 / 217 ms |
 | Pipeline RAG : EM / F1 | 68,7 / 78,5 | 68,2 / 78,5 | 68,2 / 78,3 |
 | Taux d'acceptation (texte RAG) | | 94 à 97 % | 87 à 93 % |
 | Test de charge (tokens aléatoires), 1 utilisateur : TPOT | 7,5 ms | 7,9 ms | 8,2 ms |
@@ -104,7 +104,7 @@ en une seule passe. MoE INT4 sur vLLM :
   recopient le contexte, donc elles sont très prévisibles : presque tout est accepté.
 - Coût : la tête MTP ajoute ~10 ms au TTFT. Avec des réponses courtes (~13 tokens), le
   gain de bout en bout est nul à la médiane (149 contre 133 ms) mais réel sur la traîne
-  (p95 217 contre 287 ms : les longues réponses en profitent).
+  (p95 217 contre 267 ms : les longues réponses en profitent).
 - **Le test de charge de `vllm bench` ne convient pas pour mesurer cette technique** : ses
   prompts sont des tokens aléatoires, imprévisibles, donc la plupart des tokens proposés
   sont rejetés et le travail de vérification est perdu (débit −30 % à 64 utilisateurs).
