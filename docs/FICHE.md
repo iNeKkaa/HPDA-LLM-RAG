@@ -90,9 +90,20 @@ un serveur (vLLM, SGLang ou llama.cpp) ; le pipeline lui parle en HTTP en local.
   - bge-reranker-base **dégrade** le Recall@3 (0,87 → ~0,65). Vérifié de plusieurs façons
     (FP32, CPU, appel direct) ; cause exacte non trouvée. On l'assume.
   - ms-marco-MiniLM l'**améliore** (0,87 → 0,91) sur les mêmes données.
-  - Qwen3-Reranker (demandé par le prof) : test en cours. Principe : un petit LLM Qwen3
-    répond « yes/no » à « ce passage répond-il à la question ? » ; le score est la
-    probabilité du « yes ».
+  - Qwen3-Reranker (demandé par le prof). Principe : un petit LLM Qwen3 répond « yes/no »
+    à « ce passage répond-il à la question ? » ; le score est la probabilité du « yes ».
+- **Test sur les 20 candidats FAISS** (200 questions) :
+
+  | Reranker | Recall@1 | Recall@3 | Temps pour 20 candidats |
+  |---|---|---|---|
+  | FAISS seul | 0,71 | 0,87 | 0 |
+  | MiniLM (22M) | 0,85 | 0,915 | 16 ms |
+  | Qwen3-Reranker-0.6B | 0,85 | 0,93 | 124 ms |
+  | Qwen3-Reranker-4B | 0,88 | 0,935 | 495 ms |
+
+  Avec un reranker, 1 passage suffit (Recall@1 0,85 ≈ Recall@3 de FAISS). MiniLM coûte
+  16 ms pour 25 à 40 ms de prefill gagnés : **rentable**. Qwen est le plus précis mais
+  coûte plus que ce qu'il fait gagner : **trop lourd pour le TTFT**.
 - **À ne pas dire** : « les questions n'étaient pas pertinentes ». Les questions sont de vraies
   questions SQuAD. Le problème vient des candidats très proches (même article) et du modèle choisi.
 
@@ -171,7 +182,8 @@ un serveur (vLLM, SGLang ou llama.cpp) ; le pipeline lui parle en HTTP en local.
   multiplications de matrices + déquantification INT4 → le GPU n'atteint que **12,6 % de son
   pic** (contre 43 % pour le 7B).
 - En plus, ~**40 ms hors GPU** : le serveur annonce 100 ms de TTFT, mais les calculs GPU n'en
-  font que 62. Nsight Systems est en cours pour voir où partent ces 40 ms.
+  font que 62. Nsight Systems devait montrer où partent ces 40 ms, mais vLLM se fige sous
+  l'outil sur FT3 (2 essais) : on l'écrit en limite.
 
 **Sous charge** (1 → 64 utilisateurs) : les trois variantes **convergent** dès 16
 utilisateurs (~850-920 tok/s à 64). Avec beaucoup d'utilisateurs, le batch active tous les
@@ -235,11 +247,11 @@ d'un coup.
 - **« Pourquoi le TTFT dépend-il de la longueur du prompt ? »** Le prefill traite tous les
   tokens du prompt ; plus il y en a, plus il y a de calcul. C'est la partie compute-bound.
 - **« Pourquoi le MoE a un prefill 2× plus lent qu'un 7B ? »** Voir § 5 : tous les experts
-  sont touchés, petites matrices, déquantification, 12,6 % du pic. Plus ~40 ms hors GPU (en
-  cours d'analyse).
+  sont touchés, petites matrices, déquantification, 12,6 % du pic. Plus ~40 ms hors GPU (CPU
+  entre les kernels, ordonnancement : non détaillé, l'outil de traçage n'a pas pu s'attacher).
 - **« Le reranker, il tourne sur quoi ? Il sert à quoi ? »** Sur le GPU, dans le pipeline. Il
   reclasse les N candidats de FAISS. Pour le TTFT, il ne vaut le coup que s'il permet
-  d'envoyer moins de passages.
+  d'envoyer moins de passages. MiniLM l'est (16 ms) ; Qwen3, plus précis, coûte trop (124 ms).
 - **« Pourquoi FAISS sur CPU ? »** 2 000 vecteurs = 0,2 ms ; le GPU n'apporte rien à cette taille.
   On a montré qu'à 1 M vecteurs il passe de 123 à 5 ms.
 - **« Comment vous savez que vos mesures sont fiables ? »** Échauffement, mêmes questions et
@@ -259,7 +271,8 @@ d'un coup.
 - **Pourquoi bge-reranker-base dégrade** : « Vérifié en FP32, sur CPU, en appel direct :
   même résultat. Cause non trouvée ; un autre reranker améliore sur les mêmes données, donc on
   a changé de modèle. »
-- **Les ~40 ms hors GPU du MoE** : « Profilage Nsight en cours. »
+- **Les ~40 ms hors GPU du MoE** : « On les a mesurées (100 ms servis contre 62 ms de calcul
+  GPU), mais Nsight n'a pas pu s'attacher à vLLM sur FT3 : le détail reste à faire. »
 - **L'énergie** : non mesurée, faute de temps.
 - **Généralisation** : un seul jeu de données, petit corpus ; à 1 M documents la recherche et
   le reranker pèseraient plus.

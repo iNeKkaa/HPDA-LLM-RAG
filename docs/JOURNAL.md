@@ -16,7 +16,7 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12, FT3 n'a que 3.10 : à justifier dans le rapport |
 | Qualité préservée par les optimisations | fait | EM/F1/Recall pour chaque variante ; réponses enregistrées dans `results/answers/` |
 | Comparer des GPU d'architectures différentes | embeddings faits, **llama.cpp en cours** | FT3 a des **T4** (Turing, partition `viz`, 1 GPU et 2 jobs max par utilisateur) : le MoE (22 Go) et le 9B BF16 (18 Go) ne tiennent pas sur 16 Go ; comparaison sur le 9B Q4_K_M et Q8_0 |
-| Bonus : Nsight / roofline | à faire | prefill du MoE 2× plus lent à expliquer |
+| Bonus : Nsight / roofline | roofline faite ; **Nsight abandonné** | roofline : prefill du MoE à 13 % du pic ; Nsight : vLLM se fige au démarrage sous `nsys launch` (2 essais, voir plus bas) |
 
 ## 16 décembre 2026
 
@@ -281,6 +281,15 @@ Répartition (familles de noyaux, `rag/kernels.py`) :
   bande passante, il est limité par le nombre de noyaux et la latence de lancement.
 
 Figure : `results/profiling/roofline.png`.
+
+**Nsight Systems, abandonné.** But : voir sur une frise où partent les ~40 ms hors GPU du
+MoE (`slurm/nsys_vllm.slurm`, `rag/gpu_gaps.py`). Deux essais (jobs 12661994-5 puis
+12662310-1, MoE et 7B) : sous `nsys launch`, le serveur vLLM se fige au démarrage
+(processus endormi, 0 % CPU, GPU vide, aucun log pendant 30 min). Le 2e essai gardait le
+moteur dans le processus du serveur (`VLLM_ENABLE_V1_MULTIPROCESSING=0`) : même blocage.
+Arrêté à 4 jours du rendu. Ce qui reste établi : 62 ms de noyaux GPU (profileur PyTorch)
+pour 100 ms de TTFT servi. Pistes non testées : `nsys profile` sans traçage NVTX ni des
+CUDA graphs, ou le serveur lancé avec `--enforce-eager`.
 
 ## 15 décembre 2026
 
