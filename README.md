@@ -1,95 +1,105 @@
-# HPDA 2026 – LLM + RAG: GPU optimisation of a full RAG system
+# HPDA 2026 – LLM + RAG : optimisation GPU d'un système RAG complet
 
 Projet PAH « Déploiement IA HPML » – CY Tech ING3, 2026–2027.
 
-Authors: Antoine Metz (@iNeKkaa)
-Nathan Poireault (@poireaultn)
-Thierry Berard (@ThryB64)
+Auteurs : Antoine Metz (@iNeKkaa), Nathan Poireault (@poireaultn), Thierry Berard (@ThryB64)
 
-## Goal
+Pour comprendre le projet rapidement :
+- [docs/CODE.md](docs/CODE.md) : le code, les leviers d'optimisation testés, les corrections ;
+- [docs/JOURNAL.md](docs/JOURNAL.md) : journal chronologique, résultats et problèmes rencontrés.
 
-Study and optimise the GPU side of a Retrieval-Augmented Generation system
-(embedding → vector search → optional reranker → LLM generation), not build
-an application.
+## Objectif
 
-## Target scenario (to be refined)
+Étudier et optimiser la partie GPU d'un système de génération augmentée par recherche
+(embedding → recherche vectorielle → génération par le LLM), et non construire une
+application.
 
-Interactive document QA assistant serving several concurrent users.
+## Scénario visé
 
-| Metric | Why | Target |
+Assistant de questions-réponses sur documents, interactif, plusieurs utilisateurs
+simultanés.
+
+| Métrique | Pourquoi | Cible |
 |---|---|---|
-| TTFT p95 | perceived responsiveness, prefill-bound | < 1 s |
-| TPOT p95 | reading speed, decode / bandwidth-bound | < 50 ms |
-| End-to-end latency p50/p95/p99 | full request incl. retrieval | – |
-| Throughput (req/s, tok/s) vs concurrency | serving capacity | 1, 8, 32 users |
-| GPU memory (weights, KV cache, index) | everything shares one GPU | ≤ 40 GB (A100) |
-| Recall@k, MRR | retrieval quality must not degrade | – |
-| EM / F1 | answer quality must not degrade | – |
+| TTFT p95 | réactivité perçue, limitée par le prefill (calcul) | < 1 s |
+| TPOT p95 | vitesse de lecture, limitée par le décodage (bande passante) | < 50 ms |
+| Latence de bout en bout p50/p95/p99 | requête complète, recherche comprise | – |
+| Débit (tokens/s) selon le nombre d'utilisateurs | capacité de service | 1 à 64 utilisateurs |
+| Mémoire GPU (poids, cache KV, index) | tout partage le même GPU | ≤ 40 Go (A100) |
+| Recall@k, MRR | la qualité de la recherche ne doit pas baisser | – |
+| EM / F1 | la qualité des réponses ne doit pas baisser | – |
 
-## Evaluation set
+## Jeu d'évaluation
 
-SQuAD v1.1: the unique validation contexts form the corpus (optionally grown
-with train contexts as distractors), questions provide both the gold passage
-(retrieval ground truth) and gold answers (EM/F1). Same fixed set for every
-variant.
+SQuAD v1.1 : les paragraphes uniques de la validation forment le corpus ; chaque question
+fournit le bon paragraphe (vérité terrain de la recherche) et les bonnes réponses (EM/F1).
+Même jeu, graine fixe, pour toutes les variantes.
 
-## Experiment plan
+## Expériences
 
-| Stage | Variants |
-|---|---|
-| Embedding | bge-small vs bge-base, FP32 / FP16 / INT8 (ONNX Runtime) |
-| Vector search | FAISS CPU vs FAISS GPU, Flat vs IVF-PQ, cuVS CAGRA |
-| Reranker | none vs bge-reranker-base |
-| LLM (main) | Qwen3.5-35B-A3B (MoE, ~3B active): GPTQ-Int4 on 1 A100, FP8 on 2 A100 (TP=2) |
-| LLM (dense references) | Qwen3.5-9B BF16, Qwen3.5-27B GPTQ-Int4 (same generation); Qwen2.5-7B for the engine effect |
-| Serving engine | HF transformers (baseline), vLLM, SGLang, llama.cpp |
-| Engine mechanisms | continuous batching, paged KV cache, prefix caching |
-| Hardware | A100-PCIE-40GB (FT3) vs a second architecture |
-| Profiling | Nsight Systems, PyTorch Profiler, roofline analysis |
+| Étape | Variantes | État |
+|---|---|---|
+| Embedding | bge-small, bge-base, bge-large ; A100 et T4 | fait |
+| Recherche vectorielle | FAISS CPU / GPU, Flat / IVF-PQ, de 2k à 1M vecteurs | fait (cuVS impossible : Python ≥ 3.12 requis) |
+| LLM principal | Qwen3.5-35B-A3B (MoE, ~3B actifs) : GPTQ-Int4 sur 1 A100, FP8 sur 2 A100 | fait |
+| LLM de référence | Qwen3.5-9B BF16, Qwen3.5-27B GPTQ-Int4 ; Qwen2.5-7B pour l'effet du moteur | fait |
+| Moteur de service | transformers (baseline), vLLM, SGLang, llama.cpp | llama.cpp en cours |
+| Quantification | BF16, FP8, INT8 (Q8_0), INT4 (GPTQ, Q4_K_M) | INT8 en cours |
+| Matériel | A100-PCIE-40GB contre T4 (Turing), tous deux sur FT3 | en cours |
+| Profilage | Nsight Systems, roofline | à faire |
 
-## Model choice
+## Choix des modèles
 
-- **Main: `Qwen/Qwen3.5-35B-A3B`**, a Mixture-of-Experts (256 experts, 8 active
-  per token, ~3B active parameters). Memory-wise it is a 35B model (72 GB in
-  BF16, does not fit one A100-40GB), but each decoded token only reads the
-  active experts, like a ~3B model. With batching, different tokens use
-  different experts, so more weights are read: good case for the
-  compute-vs-memory analysis. Only 10 of its 40 layers use full attention
-  (the others are linear attention), so the KV cache is small.
-- **Dense references, same generation: `Qwen/Qwen3.5-9B`** (similar size to a
-  7B, BF16 on 1 GPU) and **`Qwen/Qwen3.5-27B-GPTQ-Int4`** (only the MLP layers
-  are INT4, attention stays BF16: 26.6 GiB on the GPU, more than the MoE INT4;
-  needs `--language-model-only --max-num-seqs 64` to fit on a 40 GB A100). Same family and tokenizer as the MoE, so a quality or
-  speed gap comes from the architecture (dense vs MoE), not from a newer model.
-- **`Qwen/Qwen2.5-7B-Instruct`**: naive HF baseline, and the same model in
-  transformers vs vLLM isolates the effect of the serving engine.
-- Official quantized checkpoints exist (GPTQ-Int4, FP8), Apache 2.0, no gated access.
+- **Principal : `Qwen/Qwen3.5-35B-A3B`**, un Mixture of Experts (256 experts, 8 actifs par
+  token, ~3B de paramètres actifs). En mémoire c'est un 35B (72 Go en BF16, ne tient pas
+  sur une A100-40GB), mais chaque token décodé ne lit que les experts actifs, comme un ~3B.
+  Avec plusieurs requêtes, les tokens activent des experts différents et plus de poids
+  sont lus : un bon cas d'étude calcul contre mémoire. Seules 10 de ses 40 couches
+  utilisent l'attention complète (les autres une attention linéaire) : petit cache KV.
+- **Références denses, même génération : `Qwen/Qwen3.5-9B`** (BF16 sur 1 GPU) et
+  **`Qwen/Qwen3.5-27B-GPTQ-Int4`** (seules les couches MLP sont en INT4, l'attention reste
+  en BF16 : 26,6 Gio sur le GPU, plus que le MoE INT4 ; il faut
+  `--language-model-only --max-num-seqs 64` pour qu'il tienne sur une A100 de 40 Go).
+  Même famille et même tokenizer que le MoE : un écart de qualité ou de vitesse vient de
+  l'architecture (dense ou MoE), pas d'un modèle plus récent.
+- **`Qwen/Qwen2.5-7B-Instruct`** : baseline naïve dans transformers ; le même modèle dans
+  transformers et dans vLLM isole l'effet du moteur de service. Gardé volontairement.
+- Versions quantifiées officielles (GPTQ-Int4, FP8), licence Apache 2.0, accès libre.
 
-## Hardware / software constraints
+## Contraintes matérielles et logicielles
 
-- FT3: NVIDIA A100-PCIE-40GB only (Ampere). INT8/BF16 Tensor Cores, **no native FP8**:
-  vLLM runs FP8 checkpoints as weight-only FP8 (W8A16) on Ampere.
-- Driver 570 = CUDA <= 12.8, so vLLM is pinned to 0.19.1 (last CUDA 12.8 build).
+- FT3 : A100-PCIE-40GB (Ampere) et T4 (Turing, partition `viz`). Ampere a des Tensor
+  Cores INT8/BF16 mais **pas de FP8 natif** : vLLM exécute les poids FP8 en W8A16.
+- Driver 570 = CUDA ≤ 12.8 : vLLM figé en 0.19.1, SGLang en 0.5.10, llama.cpp compilé
+  avec le module `cuda/12.8.0`.
 
-## Layout
+## Organisation
 
 ```text
 rag/
-├── data.py           SQuAD-based corpus + queries with ground truth
-├── retriever.py      embedding model + FAISS index (CPU/GPU)
-├── generator_hf.py   HF baseline generator, exact TTFT / TPOT
+├── data.py           corpus SQuAD + questions avec vérité terrain
+├── retriever.py      modèle d'embedding + index FAISS (CPU/GPU)
+├── prompt.py         prompt commun à tous les générateurs
+├── generator_hf.py   baseline transformers, TTFT / TPOT exacts
+├── generator_api.py  client OpenAI-compatible (vLLM, SGLang, llama.cpp)
 ├── metrics.py        EM, F1, Recall@k, MRR
-├── eval_retrieval.py retrieval quality + latency benchmark
-└── pipeline.py       end-to-end baseline with per-stage breakdown
-slurm/                FT3 setup and job scripts
-results/              raw JSONL/CSV results
-report/               report sources
+├── eval_retrieval.py benchmark de la recherche (qualité + latence)
+├── pipeline.py       RAG de bout en bout, latence par étape
+└── summarize.py      résumé des résultats bruts
+slurm/                installation et jobs FT3
+results/              résultats bruts (JSONL, JSON)
+logs/                 sorties des jobs, gardées comme preuves
+docs/                 journal et documentation
 ```
 
-## Running on FT3
+## Exécution sur FT3
 
 ```bash
-./slurm/setup_env.sh                                   # once
-sbatch slurm/baseline.slurm                            # retrieval + HF baseline
+./slurm/setup_env.sh                                   # une fois
+sbatch slurm/baseline.slurm                            # recherche + baseline transformers
 sbatch --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4,TAG=vllm-moe-int4 slurm/vllm.slurm
+python -m rag.summarize                                # résumé des résultats
 ```
+
+Les autres jobs (SGLang, llama.cpp, T4, FAISS, embeddings) donnent leur commande en tête
+de leur fichier `.slurm`.

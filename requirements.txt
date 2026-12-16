@@ -1,11 +1,11 @@
-# FT3 driver is 570 (CUDA <= 12.8). vLLM 0.19.1 is the last release built
-# on CUDA 12.8 (torch 2.10); later releases need CUDA 13 and do not run there.
+# Le pilote de FT3 est en 570 (CUDA <= 12.8). vLLM 0.19.1 est la dernière version
+# compilée pour CUDA 12.8 (torch 2.10) ; les suivantes exigent CUDA 13 et n'y tournent pas.
 vllm==0.19.1
 sentence-transformers
-accelerate      # device_map for the HF baseline
-faiss-gpu-cu12  # contains CPU and GPU indexes
+accelerate      # device_map pour la référence HF
+faiss-gpu-cu12  # contient les index CPU et GPU
 datasets
-openai          # client for the OpenAI-compatible servers (vLLM, SGLang, llama.cpp)
+openai          # client pour les serveurs compatibles OpenAI (vLLM, SGLang, llama.cpp)
 numpy
 pandas
 pynvml

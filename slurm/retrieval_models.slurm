@@ -1,12 +1,12 @@
 #!/bin/bash
-# Choice of the embedding model: quality (Recall@k, MRR) vs latency for
-# bge-small (33M params), bge-base (110M) and bge-large (335M), FAISS Flat on GPU.
-# Runs on A100 (default) and on T4 (GPU architecture comparison):
+# Choix du modèle d'embedding : qualité (Recall@k, MRR) contre latence pour
+# bge-small (33M de paramètres), bge-base (110M) et bge-large (335M), FAISS Flat sur GPU.
+# Tourne sur A100 (par défaut) et sur T4 (comparaison d'architectures GPU) :
 #   sbatch slurm/retrieval_models.slurm
 #   sbatch -p viz --gres=gpu:t4:1 --cpus-per-task=8 --mem=32G slurm/retrieval_models.slurm
 #SBATCH --job-name=rag_embed
 #SBATCH --gres=gpu:a100:1
-#SBATCH --cpus-per-task=32  # FT3 rule: 32 CPUs per GPU
+#SBATCH --cpus-per-task=32  # règle FT3 : 32 CPU par GPU
 #SBATCH --mem=64G
 #SBATCH --time=00:30:00
 #SBATCH --output=logs/embed_%j.out

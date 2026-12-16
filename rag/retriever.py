@@ -1,7 +1,7 @@
-"""Retrieval part of the RAG: embedding model + FAISS vector index.
+"""Partie recherche du RAG : modèle d'embedding + index vectoriel FAISS.
 
-Embeddings are L2-normalised, so the inner product used by FAISS is the
-cosine similarity.
+Les embeddings sont normalisés L2, donc le produit scalaire utilisé par FAISS
+est la similarité cosinus.
 """
 import faiss
 import numpy as np
@@ -13,10 +13,10 @@ class Retriever:
     def __init__(self, model_name="BAAI/bge-small-en-v1.5", fp16=True,
                  index_type="flat", gpu_index=False):
         """
-        model_name: embedding model from the Hugging Face hub
-        fp16:       run the embedding model in half precision on the GPU
-        index_type: "flat" (exact search) or "ivfpq" (approximate, compressed)
-        gpu_index:  move the FAISS index to the GPU (needs faiss-gpu)
+        model_name : modèle d'embedding du hub Hugging Face
+        fp16 :       exécute le modèle d'embedding en demi-précision sur le GPU
+        index_type : "flat" (recherche exacte) ou "ivfpq" (approchée, compressée)
+        gpu_index :  place l'index FAISS sur le GPU (nécessite faiss-gpu)
         """
         self.model = SentenceTransformer(model_name, device="cuda")
         if fp16:
@@ -25,28 +25,28 @@ class Retriever:
         self.gpu_index = gpu_index
         self.index = None
 
-        # bge v1.5 models are trained with this instruction in front of queries
-        # (not in front of passages)
+        # Les modèles bge v1.5 sont entraînés avec cette instruction devant les requêtes
+        # (pas devant les passages)
         self.query_prefix = ""
         if "bge" in model_name and "v1.5" in model_name:
             self.query_prefix = "Represent this sentence for searching relevant passages: "
 
     def embed(self, texts, is_query=False, batch_size=128):
-        """Return a float32 numpy array of shape (len(texts), dim)."""
+        """Renvoie un tableau numpy float32 de forme (len(texts), dim)."""
         if is_query:
             texts = [self.query_prefix + t for t in texts]
         with torch.inference_mode():
             emb = self.model.encode(texts, batch_size=batch_size,
                                     normalize_embeddings=True, convert_to_numpy=True)
-        return emb.astype(np.float32)  # FAISS only takes float32
+        return emb.astype(np.float32)  # FAISS n'accepte que du float32
 
     def build(self, passages, n_random=0):
-        """Embed all passages and build the index.
+        """Calcule l'embedding de tous les passages et construit l'index.
 
-        n_random: add that many random unit vectors after the real passages,
-        only to study how search speed scales with the index size (SQuAD has
-        ~20k paragraphs at most). Real passages keep their ids 0..N-1, so the
-        retrieval metrics stay valid.
+        n_random : ajoute autant de vecteurs unitaires aléatoires après les vrais
+        passages, uniquement pour étudier l'évolution de la vitesse de recherche
+        avec la taille de l'index (SQuAD a ~20k paragraphes au plus). Les vrais
+        passages gardent leurs ids 0..N-1, donc les métriques de recherche restent valides.
         """
         x = self.embed(passages)
         dim = x.shape[1]
@@ -57,17 +57,17 @@ class Retriever:
             x = np.concatenate([x, noise])
 
         if self.index_type == "flat":
-            # Exact search: compares the query with every vector
+            # Recherche exacte : compare la requête à chaque vecteur
             index = faiss.IndexFlatIP(dim)
         else:
-            # IVF-PQ: vectors are clustered (IVF) and compressed (PQ).
-            # Only `nprobe` clusters are searched => faster, less exact.
+            # IVF-PQ : les vecteurs sont regroupés en clusters (IVF) et compressés (PQ).
+            # Seuls `nprobe` clusters sont parcourus => plus rapide, moins exact.
             nlist = 4 * int(np.sqrt(len(x)))
             index = faiss.index_factory(dim, f"IVF{nlist},PQ{dim // 8}",
                                         faiss.METRIC_INNER_PRODUCT)
 
-        # Move to the GPU *before* training, so IVF-PQ training (k-means) also
-        # runs on the GPU (training on CPU took ~30 min at 1M vectors).
+        # Passage sur le GPU *avant* l'entraînement, pour que l'entraînement IVF-PQ
+        # (k-means) tourne aussi sur le GPU (sur CPU il prenait ~30 min à 1M vecteurs).
         if self.gpu_index:
             index = faiss.index_cpu_to_gpu(faiss.StandardGpuResources(), 0, index)
 
@@ -80,6 +80,6 @@ class Retriever:
         self.index = index
 
     def search(self, query_emb, k=5):
-        """Return the ids of the k closest passages for each query."""
+        """Renvoie les ids des k passages les plus proches pour chaque requête."""
         _, ids = self.index.search(query_emb, k)
         return ids

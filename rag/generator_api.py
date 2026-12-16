@@ -1,11 +1,11 @@
-"""Generator that talks to an OpenAI-compatible server (vLLM, SGLang,
-llama.cpp server...). The same client is used for every engine, so the
-comparison between engines is fair.
+"""Générateur qui interroge un serveur compatible OpenAI (vLLM, SGLang,
+serveur llama.cpp...). Le même client est utilisé pour tous les moteurs, donc
+la comparaison entre moteurs est équitable.
 
-Latency is measured on the client side with streaming:
-  TTFT = time until the first generated text chunk arrives
-  TPOT = remaining generation time / (generated tokens - 1)
-It therefore includes the (small, local) HTTP overhead.
+La latence est mesurée côté client, en streaming :
+  TTFT = temps jusqu'à l'arrivée du premier fragment de texte généré
+  TPOT = temps de génération restant / (tokens générés - 1)
+Elle inclut donc le surcoût HTTP (faible, en local).
 """
 import time
 
@@ -27,10 +27,10 @@ class APIGenerator:
             model=self.model,
             messages=messages,
             max_tokens=max_new_tokens,
-            temperature=0.0,  # greedy decoding, reproducible answers
+            temperature=0.0,  # décodage glouton, réponses reproductibles
             stream=True,
-            stream_options={"include_usage": True},  # token counts in the last chunk
-            # Qwen3.x "thinking" mode would add hundreds of hidden tokens: disable it
+            stream_options={"include_usage": True},  # nombres de tokens dans le dernier fragment
+            # le mode « thinking » de Qwen3.x ajouterait des centaines de tokens cachés : on le désactive
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
         for chunk in stream:
@@ -42,7 +42,7 @@ class APIGenerator:
                 usage = chunk.usage
         end = time.perf_counter()
 
-        first = first or end  # empty answer: no chunk with text
+        first = first or end  # réponse vide : aucun fragment avec du texte
         n_new = usage.completion_tokens if usage else 1
         return {
             "text": text.strip(),
