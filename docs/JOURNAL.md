@@ -59,6 +59,30 @@ Lu dans `config.json` et `model.safetensors.index.json` (Qwen/Qwen4-35B-A3B) :
   ne tiendrait de toute façon pas : 35 Go de poids + cache KV sur 40 Go. C'est un résultat
   en soi : llama.cpp applique d'office le placement prévu par les auteurs.
 
+### Lot B1 (session B) : nombre de passages k (`results/pipeline_topk_prefix.jsonl`)
+
+MoE INT4 sur vLLM, 1 utilisateur, 195 questions (moyenne des runs « on » et « off », voir
+plus bas pourquoi ils sont équivalents) :
+
+| k | Recall@k | Tokens de prompt | TTFT p50 | Bout en bout p50 | F1 |
+|---|---|---|---|---|---|
+| 1 | 0,713 | 222 | 55 ms | 102 ms | 68,3 |
+| 3 | 0,872 | 566 | 98 ms | 135 ms | 78,4 |
+| 5 | 0,908 | 909 | 99 ms | 144 ms | 79,6 |
+| 10 | 0,923 | 1 756 | 126 ms | 180 ms | 79,6 |
+
+- C'est le compromis du prof en chiffres : plus de passages = meilleur Recall@k, mais prompt
+  plus long, donc TTFT plus long. Au-delà de k = 3 à 5 le F1 ne bouge plus (le bon passage
+  est déjà là 87 à 91 % du temps) alors que le TTFT continue de monter. **k = 3 reste le
+  bon choix pour le TTFT** ; k = 5 gagne +1 point de F1 pour +9 ms de bout en bout.
+- TTFT presque identique à k = 3 et k = 5 (566 contre 909 tokens) : en dessous de ~1 000
+  tokens, le prefill du MoE est dominé par le coût fixe (lecture de presque tous les experts,
+  surcoût hors GPU de ~40 ms, voir le profilage), pas par le nombre de tokens.
+- **Cache de préfixe : comparaison non valable.** Dans les deux runs, le log vLLM indique
+  `enable_prefix_caching=False` et 0 % de hits : vLLM 0.19.1 désactive ce cache pour les
+  modèles hybrides (attention linéaire) comme Qwen3.5, quelle que soit l'option. Pour
+  mesurer le cache de préfixe, il faudrait un modèle à attention classique (Qwen2.5-7B).
+
 ### Profilage vLLM : où va le temps GPU (`results/profiling/`, `python -m rag.roofline`)
 
 Profileur PyTorch de vLLM, `--enforce-eager`, 5 vraies requêtes RAG (~500 tokens de prompt)
