@@ -145,9 +145,11 @@ Ce que chaque lot apporte (priorité TTFT du prof) :
 - **B4** : bge-base et bge-large au lieu de bge-small. Le modèle d'embedding est sur le
   chemin du premier token : le Recall@3 et le F1 gagnés valent-ils les ms ajoutées ?
   Référence déjà mesurée : tag `vllm-moe-int4` (bge-small).
-- **B5** : Qwen2.5-7B en INT8 (GPTQ) et INT4 (AWQ) dans vLLM, comparé au BF16 (tag
+- **B5 (prioritaire)** : Qwen2.5-7B en INT8 (GPTQ) et INT4 (AWQ) dans vLLM, comparé au BF16 (tag
   `vllm-7b-bf16`). Hypothèse : TPOT plus bas (moins d'octets lus), TTFT inchangé (prefill
-  limité par le calcul). Qualité : perte d'EM / F1 ?
+  limité par le calcul). Qualité : perte d'EM / F1 ? **Pourquoi prioritaire** : on compare
+  aujourd'hui un 7B BF16 à un MoE INT4 ; le 7B INT4 dit quelle part de l'avance du MoE en TPOT
+  vient de l'architecture et quelle part de la quantification.
 - **B6** : écrire `rag/figures.py` (matplotlib, court et commenté, en français) qui lit
   `results/` et produit dans `docs/figures/` des PNG pour le rapport :
   1. débit (tok/s) selon le nombre d'utilisateurs : MoE vLLM, MoE SGLang, MoE llama.cpp,
