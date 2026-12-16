@@ -7,6 +7,8 @@
 # Utilisation (A100) :
 #   sbatch --export=ALL,GGUF=Qwen3.5-9B-Q4_K_M.gguf,HF_MODEL=Qwen/Qwen3.5-9B,TAG=llamacpp-9b-q4km-a100 slurm/llamacpp.slurm
 # Utilisation (T4, 1 ou 2 GPU ; les couches sont réparties sur les GPU) :
+# Qwen4, table Engram (per_layer_token_embd, 11,5 Go) sur GPU ou en RAM CPU :
+#   sbatch --export=ALL,GGUF=UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf,HF_MODEL=Qwen/Qwen4-35B-A3B,TOKENIZER=<snapshot>/tokenizer-compat,EXTRA_ARGS="--cache-ram 0 -ot per_layer_token_embd=CPU",TAG=... slurm/llamacpp.slurm
 #   sbatch -p viz --gres=gpu:t4:1 --cpus-per-task=8 --mem=32G --export=ALL,GGUF=...,HF_MODEL=...,TAG=... slurm/llamacpp.slurm
 #SBATCH --job-name=rag_llamacpp
 #SBATCH --gres=gpu:a100:1
@@ -19,6 +21,9 @@
 GGUF=${GGUF:-Qwen3.5-9B-Q4_K_M.gguf}
 HF_MODEL=${HF_MODEL:-Qwen/Qwen3.5-9B}  # modèle d'origine : nom servi + tokenizer du test de charge
 TAG=${TAG:-llamacpp}
+# Tokenizer du test de charge (par défaut celui de HF_MODEL). Qwen4 range le sien dans un
+# sous-dossier : TOKENIZER=<snapshot>/tokenizer-compat (même découpage que Qwen3.5).
+TOKENIZER=${TOKENIZER:-$HF_MODEL}
 # llama-server sert au plus PARALLEL requêtes à la fois. Elles partagent un KV cache
 # de PARALLEL*1024 tokens (--kv-unified) : sans cela chaque requête est limitée à
 # 1024 tokens et les prompts RAG les plus longs (~1300 tokens) sont refusés.
@@ -65,7 +70,7 @@ python -m rag.pipeline --backend api --llm "$HF_MODEL" \
 if [ "$PIPELINE_ONLY" = 1 ]; then exit 0; fi
 if ! kill -0 $SERVER_PID 2>/dev/null; then echo "Le serveur llama.cpp est mort pendant l'exécution RAG"; exit 1; fi
 
-BENCH="vllm bench serve --backend openai --model $HF_MODEL --port $PORT --dataset-name random
+BENCH="vllm bench serve --backend openai --model $HF_MODEL --tokenizer $TOKENIZER --port $PORT --dataset-name random
        --random-input-len 700 --random-output-len 64 --ignore-eos"
 
 $BENCH --num-prompts 64 --max-concurrency 16 --seed 999   # échauffement, non sauvegardé
