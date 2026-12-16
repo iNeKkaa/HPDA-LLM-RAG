@@ -11,8 +11,8 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | Latence par étape | fait | `rag/pipeline.py` : embedding, recherche, prefill (TTFT), décodage (TPOT) |
 | Justifier le LLM | fait | MoE contre denses Qwen3.5-9B / 27B de même génération |
 | Justifier le modèle d'embedding | fait | bge-small / base / large, qualité contre latence (`slurm/retrieval_models.slurm`) |
-| Comparer les moteurs (vLLM, SGLang, llama.cpp) | vLLM et SGLang faits, **llama.cpp en cours** | `slurm/llamacpp.slurm`, compilé sur FT3 pour sm75 + sm80 |
-| Quantification INT8, INT4, FP8 | INT4 (GPTQ) et FP8 (2 GPU) faits ; **INT8 en cours** | 9B dans llama.cpp : BF16, Q8_0 (INT8), Q4_K_M (INT4) ; pas de checkpoint INT8 officiel pour vLLM |
+| Comparer les moteurs (vLLM, SGLang, llama.cpp) | fait (A100) | `slurm/llamacpp.slurm`, compilé sur FT3 pour sm75 + sm80 |
+| Quantification INT8, INT4, FP8 | fait | 9B dans llama.cpp : BF16, Q8_0 (INT8), Q4_K_M (INT4) ; pas de checkpoint INT8 officiel pour vLLM |
 | Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12, FT3 n'a que 3.10 : à justifier dans le rapport |
 | Qualité préservée par les optimisations | fait | EM/F1/Recall pour chaque variante ; réponses enregistrées dans `results/answers/` |
 | Comparer des GPU d'architectures différentes | embeddings faits, **llama.cpp en cours** | FT3 a des **T4** (Turing, partition `viz`, 1 GPU et 2 jobs max par utilisateur) : le MoE (22 Go) et le 9B BF16 (18 Go) ne tiennent pas sur 16 Go ; comparaison sur le 9B Q4_K_M et Q8_0 |
@@ -192,6 +192,28 @@ SGLang 2,5 s (9B) et 4,3 s (MoE).
 - Le Recall varie un peu par rapport à l'entraînement CPU (k-means initialisé autrement) :
   0,548 → 0,578 à 1M. Comparer à l'intérieur d'une même série.
 - Recherche : 0,2–0,3 ms quelle que soit la taille, négligeable devant le LLM.
+
+### llama.cpp sur A100 (GGUF, `--cache-ram 0 --kv-unified`)
+
+| | 9B BF16 | 9B Q8_0 (INT8) | 9B Q4_K_M (INT4) | MoE Q4_K_M | MoE INT4 · vLLM |
+|---|---|---|---|---|---|
+| TTFT pipeline (p50) | 146 ms | 212 ms | 197 ms | 206 ms | 100 ms |
+| TPOT, 1 utilisateur | 13,6 ms | 9,0 ms | 7,5 ms | **6,6 ms** | 7,5 ms |
+| Débit, 16 utilisateurs | 257 tok/s | 205 tok/s | 218 tok/s | 199 tok/s | 634 tok/s |
+| Débit, 64 utilisateurs | 312 tok/s | 213 tok/s | 220 tok/s | 218 tok/s | **846 tok/s** |
+| EM / F1 | 40,5 / 62,9 | 41,5 / 63,6 | 34,9 / 59,7 | 68,7 / 78,8 | 67,7 / 78,1 |
+
+- **À 1 utilisateur, llama.cpp vaut vLLM** pour le décodage (MoE : 6,6 ms contre 7,5 ms),
+  mais son prefill est ~2× plus lent (TTFT ~200 ms contre 100 ms).
+- **Sous charge, vLLM sert ~4× plus** (846 contre 218 tok/s pour le MoE) : batching continu
+  et cache KV paginé. llama.cpp plafonne dès 16 utilisateurs.
+- **Quantification (9B, même moteur)** : à 1 utilisateur, moins d'octets = décodage plus
+  rapide (13,6 → 9,0 → 7,5 ms). Sous charge, c'est l'inverse : les versions quantifiées
+  plafonnent à ~215 tok/s contre 312 en BF16. Hypothèse : avec plusieurs requêtes le calcul
+  domine, et la déquantification INT8/INT4 coûte du calcul. À vérifier par profilage.
+- Qualité : INT8 sans perte (F1 63,6 contre 62,9), INT4 −3 points. Le MoE en Q4_K_M garde
+  sa qualité (F1 78,8).
+- Les runs avant correction sont dans `results/bench/llamacpp_prompt_cache/` (TTFT de 1–2 s).
 
 ### Ce qu'on en retient
 
