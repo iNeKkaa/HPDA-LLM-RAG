@@ -10,7 +10,7 @@ from sentence_transformers import CrossEncoder
 
 
 class Reranker:
-    def __init__(self, model_name="BAAI/bge-reranker-base"):
+    def __init__(self, model_name="cross-encoder/ms-marco-MiniLM-L6-v2"):
         # FP16, comme le modèle d'embedding
         self.model = CrossEncoder(model_name, device="cuda",
                                   model_kwargs={"torch_dtype": torch.float16})

@@ -1,11 +1,16 @@
 #!/bin/bash
-# Reranker : FAISS ramène N passages candidats, le cross-encoder bge-reranker-base garde
-# les 3 meilleurs. On compare N = 0 (sans reranker), 10, 20 et 50 :
+# Reranker : FAISS ramène N passages candidats, un cross-encoder garde les 3 meilleurs.
+# On compare N = 0 (sans reranker), 10, 20 et 50 :
 #   qualité (Recall@3, EM, F1) contre latence ajoutée avant le LLM (donc sur le TTFT).
 # Un seul serveur vLLM (MoE INT4) pour les 4 variantes, pipeline seul (batch 1).
 #
+# RERANKER : modèle du cross-encoder, SUFFIX : ajouté au tag (un tag par modèle).
+# bge-reranker-base (1er run, 16/12) fait BAISSER le Recall@3 sur SQuAD (0,87 -> 0,65) ;
+# ms-marco-MiniLM-L6-v2 l'améliore (0,91 sur le même test) : c'est le défaut maintenant.
+#
 # Utilisation (ou slurm/run_rerank.sh) :
 #   sbatch slurm/rerank.slurm
+#   sbatch --export=ALL,RERANKER=BAAI/bge-reranker-base,SUFFIX= slurm/rerank.slurm   # 1er run
 #SBATCH --job-name=rag_rerank
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=32  # règle FT3 : 32 CPU par GPU
@@ -16,6 +21,9 @@
 
 MODEL=${MODEL:-Qwen/Qwen3.5-35B-A3B-GPTQ-Int4}
 OUT=results/pipeline_rerank.jsonl   # fichier propre à ce lot (pas de conflit Git)
+RERANKER=${RERANKER:-cross-encoder/ms-marco-MiniLM-L6-v2}
+SUFFIX=${SUFFIX--minilm}
+NS=${NS:-10 20 50}   # N = 0 (sans reranker) déjà mesuré au 1er run
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -40,8 +48,9 @@ until curl -s "localhost:$PORT/health" > /dev/null; do
 done
 echo "Serveur prêt : $(date)"
 
-for N in 0 10 20 50; do
+for N in $NS; do
     python -m rag.pipeline --backend api --llm "$MODEL" \
         --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 \
-        --rerank-candidates "$N" --tag "vllm-moe-int4-rerank${N}" --out "$OUT"
+        --rerank-candidates "$N" --reranker "$RERANKER" \
+        --tag "vllm-moe-int4-rerank${N}${SUFFIX}" --out "$OUT"
 done

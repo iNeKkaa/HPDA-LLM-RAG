@@ -43,7 +43,7 @@ def main():
     p.add_argument("--out", default="results/pipeline.jsonl")
     p.add_argument("--rerank-candidates", type=int, default=0,
                    help="0 = sans reranker ; N = FAISS ramène N passages, le reranker garde les top-k")
-    p.add_argument("--reranker", default="BAAI/bge-reranker-base")
+    p.add_argument("--reranker", default="cross-encoder/ms-marco-MiniLM-L6-v2")
     args = p.parse_args()
 
     passages, queries = load_squad_rag(args.n_questions)
