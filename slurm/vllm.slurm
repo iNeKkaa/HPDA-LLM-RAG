@@ -23,6 +23,8 @@ GPU_UTIL=${GPU_UTIL:-0.85}
 EXTRA_ARGS=${EXTRA_ARGS:-}
 # PIPELINE_ONLY=1 : pipeline RAG seul, sans test de charge (p. ex. pour ressauvegarder les réponses)
 PIPELINE_ONLY=${PIPELINE_ONLY:-0}
+# Fichier de résultats du pipeline : un fichier par lot (pas de conflit Git entre sessions)
+OUT=${OUT:-results/pipeline.jsonl}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -61,7 +63,7 @@ nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv
 
 # 1. Pipeline RAG, une requête à la fois
 python -m rag.pipeline --backend api --llm "$MODEL" \
-    --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG"
+    --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG" --out "$OUT"
 
 # 2. Test de charge. Les longueurs d'entrée/sortie correspondent aux prompts RAG (~3 passages
 #    + question, environ 700 tokens, réponses courtes) ; ignore-eos fixe la longueur de sortie.
