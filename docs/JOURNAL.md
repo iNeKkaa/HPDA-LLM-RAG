@@ -196,6 +196,27 @@ paramètres, aussi plus rapide) ; relance à faire par la session B (`./slurm/ru
 tags `vllm-moe-int4-rerank*-minilm`). Leçon : un modèle « connu » se vérifie sur ses
 propres données avant d'être mis dans la chaîne.
 
+**Reranker Qwen (demande du prof), test rapide session A** (job 12662470, log
+`logs/rerank_test_qwen_12662470.out`). 200 questions, mêmes 20 candidats FAISS, GPU A100,
+FP16, chargés par `rag/reranker.py` (CrossEncoder). Temps = reclasser 20 candidats, p50.
+
+| Reranker | Taille | Recall@1 | Recall@3 | Temps p50 |
+|---|---|---|---|---|
+| FAISS seul | – | 0,710 | 0,870 | 0 |
+| ms-marco-MiniLM-L6-v2 | 22M | 0,850 | 0,915 | **16 ms** |
+| Qwen3-Reranker-0.6B | 0,6 Md | 0,850 | 0,930 | 124 ms |
+| Qwen3-Reranker-4B | 4 Md | **0,880** | **0,935** | 495 ms |
+
+(Le bon passage est dans le top-20 FAISS pour 94 % des questions : plafond de tout reranker.)
+
+Lecture orientée TTFT : avec un bon reranker, on peut n'envoyer **qu'un passage** (Recall@1
+0,85, proche du Recall@3 de FAISS seul, 0,87). Passer de 3 passages à 1 fait gagner 25 à
+40 ms de prefill (lot B1). MiniLM coûte 16 ms : **rentable**. Qwen3-0.6B coûte 124 ms pour le
+même Recall@1 : **plus cher que le gain**. Qwen3-4B est le meilleur en qualité mais coûte
+une demi-seconde. Conclusion : les rerankers Qwen sont les plus précis, mais trop lourds pour
+le TTFT ; pour « répondre vite », le petit cross-encoder gagne. À confirmer dans le pipeline
+complet (MoE, `TOPK=1`, mesure du TTFT perçu et du F1).
+
 ### Lot B2 (session B) : speculative decoding MTP (`results/pipeline_spec.jsonl`)
 
 Qwen3.5 embarque une tête MTP qui propose 1 ou 3 tokens d'avance ; le modèle les vérifie
