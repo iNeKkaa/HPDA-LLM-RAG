@@ -20,6 +20,63 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 
 ## 16 décembre 2026
 
+### Phase 2, Qwen4 sur llama.cpp : recherche des trois configs (session A)
+
+Méthode (README, « Phase 2 ») : pipeline seul, 1 utilisateur, 195 questions ; référence
+remesurée dans la même série ; un réglage à la fois (série 1), puis combinaisons (séries 2
+et 3) ; choix par `python -m rag.configs results/configs_qwen4.jsonl --ref llamacpp-qwen4-ref`
+(F1 au plus 3 points sous la référence). Lanceur : `slurm/run_qwen4_configs.sh 1|2|3`.
+Toujours `--cache-ram 0 --lazy-mode off` (table Engram en RAM). Les écarts entre deux
+mesures d'une même config sont de l'ordre de **±6 à 8 ms** sur le TTFT (référence : 252 puis
+258 ms) : en dessous, ne pas conclure.
+
+| Config | TTFT perçu p50 | TPOT p50 | Bout en bout p50 | F1 |
+|---|---|---|---|---|
+| **référence** (3 passages, 64 requêtes en parallèle) | 258 ms | 10,4 ms | 340 ms | 68,2 |
+| k = 1 (sans reranker) | 145 (−113) | 10,2 | 242 | 60,5 : **hors garde-fou** |
+| k = 5 | 360 (+102) | 10,5 | 505 | 66,4 |
+| reranker MiniLM, 20 candidats → 1 passage | 166 (−92) | 10,4 | 247 | **69,5** |
+| MTP, 2 tokens d'avance | 263 (+5) | 7,8 (−25 %) | 325 | 68,0 |
+| MTP, 3 tokens d'avance | 265 (+7) | **7,2** (−31 %) | 331 | 68,6 |
+| lot de prefill 1024 (`--ubatch-size`, défaut 512) | 214 (−43) | 10,4 | 294 | 68,4 |
+| 1 requête servie à la fois (`PARALLEL=1`) | 228 (−30) | 10,3 | 312 | 67,4 |
+| flash attention coupée (défaut : auto, donc active) | 341 (+84) | 13,0 (+25 %) | 454 | 68,7 |
+| KV cache en 8 bits | 261 (+3) | 10,6 | 340 | 68,5 |
+| reranker → 1 + 1 requête à la fois | 162 | 10,3 | 244 | 69,5 |
+| reranker → 1 + lot 1024 | **152** | 10,4 | 233 | 69,5 |
+| reranker → 1 + MTP 2 | 162 | 7,7 | 221 | 69,3 |
+| reranker → 1 + MTP 2 + 1 requête à la fois | 160 | 7,4 | **216** | 69,3 |
+| reranker → 1 + MTP 2 + 1 requête + lot 1024 | 168 | 7,5 | 226 | 69,3 |
+| MTP 2 + 1 requête à la fois | 237 | 7,3 | 300 | 67,2 |
+
+(`lot 2048` : mémoire GPU insuffisante, 13 Go de tampons de calcul en plus des 31,5 Go
+du modèle.)
+
+Ce qu'on en retient :
+- **Le reranker est le levier TTFT de Qwen4** : son prefill coûte cher (~250 ms pour 3
+  passages, contre ~100 ms pour Qwen3.5 sur vLLM). Trier 20 candidats (14 ms) pour n'envoyer
+  qu'un passage fait gagner ~90 ms, et le F1 monte un peu (69,5 contre 68,2) : le passage
+  envoyé est plus souvent le bon (Recall@1 0,85 contre 0,71 pour FAISS seul). Sans reranker,
+  k = 1 perd 8 points de F1.
+- **Le MTP est le levier TPOT** : la couche de prédiction multi-token de Qwen4 (déjà dans le
+  GGUF unsloth) fait baisser le TPOT de 25 à 31 % sans toucher au TTFT ni à la qualité.
+- **Les deux se cumulent** : TTFT perçu −98 ms, TPOT −30 %, bout en bout −124 ms (340 → 216).
+- La flash attention (active par défaut) vaut ~25 % sur les deux métriques.
+- Lot de prefill 1024 : −43 ms avec 3 passages (~560 tokens, un lot au lieu de deux). Avec 1
+  passage, le prompt tient déjà dans 512 : les écarts restants (152 à 168 ms) sont dans le bruit.
+- 1 requête à la fois : −30 ms à 1 utilisateur, mais ce réglage ne sert pas plusieurs
+  utilisateurs ; KV 8 bits et k = 5 n'apportent rien.
+- **À 1 utilisateur, la combinaison reranker + MTP gagne sur les trois critères** : pas de
+  vrai compromis TTFT / TPOT. Les configs se distinguent sous charge (1 requête à la fois et
+  MTP coûtent du débit) : test de charge des configs retenues à faire.
+
+Configs proposées (règle de `rag.configs`, ajustée par le bruit de mesure et la charge) :
+- **pro-TTFT** : reranker → 1 passage + lot 1024 (`rr20-k1-ub1024`) : 152 ms, F1 69,5 ;
+- **pro-TPOT** : MTP 3 tokens, 3 passages (`mtp3`) : 7,2 ms, F1 68,6 ;
+- **mid** : reranker → 1 passage + MTP 2, plusieurs requêtes en parallèle (`rr20-k1-mtp2`) :
+  162 ms, 7,7 ms, 221 ms ; dans le bruit de la meilleure (`...-np1`, 216 ms), et capable de
+  servir plusieurs utilisateurs.
+
 ### Biais à corriger : 7B BF16 contre MoE INT4
 
 L'avance du MoE en TPOT (6,9 contre 12,6 ms) mélange deux effets : moins de paramètres

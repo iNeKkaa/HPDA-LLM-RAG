@@ -1,0 +1,59 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12664391. Previous errors about TMPDIR can be discarded
+Nœud : c209-10 | Job : 12664391 | GGUF : UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf | Wed Dec 16 03:58:55 PM CET 2026
+Wed Dec 16 15:58:55 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-PCIE-40GB          On  |   00000000:17:00.0 Off |                    0 |
+| N/A   31C    P0             32W /  250W |       0MiB /  40960MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Serveur prêt : Wed Dec 16 04:02:26 PM CET 2026
+index, memory.used [MiB], memory.total [MiB]
+0, 32603 MiB, 40960 MiB
+{
+  "tag": "llamacpp-qwen4-mtp2",
+  "backend": "api",
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "llm": "Qwen/Qwen4-35B-A3B",
+  "top_k": 3,
+  "rerank_candidates": 0,
+  "n": 195,
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "embed_p50_ms": 9.971247054636478,
+  "embed_p95_ms": 10.250452253967524,
+  "embed_p99_ms": 10.496231988072395,
+  "search_p50_ms": 0.33147912472486496,
+  "search_p95_ms": 0.3442851826548576,
+  "search_p99_ms": 0.3506387583911419,
+  "rerank_p50_ms": 0.0,
+  "rerank_p95_ms": 0.0,
+  "rerank_p99_ms": 0.0,
+  "ttft_p50_ms": 252.53533478826284,
+  "ttft_p95_ms": 325.279632024467,
+  "ttft_p99_ms": 347.31751535087824,
+  "tpot_p50_ms": 7.832122802296105,
+  "tpot_p95_ms": 21.369861578568766,
+  "tpot_p99_ms": 23.85604042559862,
+  "e2e_p50_ms": 325.38239751011133,
+  "e2e_p95_ms": 481.6964176483452,
+  "e2e_p99_ms": 522.2032492235304,
+  "prompt_tokens_mean": 577.0461538461539,
+  "recall@3": 0.8717948717948718,
+  "em": 47.179487179487175,
+  "f1": 68.01029735352554,
+  "gpu_mem_mb": 638.30908203125,
+  "new_tokens_mean": 12.98974358974359
+}
