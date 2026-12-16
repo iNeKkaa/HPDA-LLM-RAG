@@ -25,6 +25,9 @@ EXTRA_ARGS=${EXTRA_ARGS:-}
 PIPELINE_ONLY=${PIPELINE_ONLY:-0}
 # Fichier de résultats du pipeline : un fichier par lot (pas de conflit Git entre sessions)
 OUT=${OUT:-results/pipeline.jsonl}
+# PIPE_ARGS : options en plus pour rag.pipeline (phase 2, recherche des configs), placées en
+# dernier donc prioritaires, p. ex. PIPE_ARGS="--top-k 1" ou PIPE_ARGS="--rerank-candidates 20 --top-k 1"
+PIPE_ARGS=${PIPE_ARGS:-}
 # Modèle d'embedding du pipeline (lot B4 : bge-base, bge-large)
 EMBED=${EMBED:-BAAI/bge-small-en-v1.5}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
@@ -65,7 +68,7 @@ nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv
 
 # 1. Pipeline RAG, une requête à la fois
 python -m rag.pipeline --backend api --llm "$MODEL" \
-    --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --embed "$EMBED" --tag "$TAG" --out "$OUT"
+    --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --embed "$EMBED" --tag "$TAG" --out "$OUT" $PIPE_ARGS
 
 # 2. Test de charge. Les longueurs d'entrée/sortie correspondent aux prompts RAG (~3 passages
 #    + question, environ 700 tokens, réponses courtes) ; ignore-eos fixe la longueur de sortie.

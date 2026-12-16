@@ -97,93 +97,121 @@ TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; A100, 1 utilisate
 ## Répartition du travail (pour ne pas se marcher dessus)
 
 Deux sessions travaillent en parallèle, chacune sur **son propre compte FT3** :
-- **session A** : Antoine (ici) ;
-- **session B** : collègue, avec sa session CESGA et Gemini.
+- **session A** : Antoine ;
+- **session B** : Nathan (collègue), avec sa session CESGA et Gemini.
 
-Chaque lot écrit dans **ses propres fichiers de résultats** : aucun conflit Git possible.
-Avant de commencer et avant de pousser : `git pull --rebase`. Ne jamais lancer un lot
-attribué à l'autre session.
+Chaque session écrit dans **ses propres fichiers de résultats** : aucun conflit Git possible.
+Avant de commencer et avant de pousser : `git pull --rebase`. Ne jamais lancer une tâche
+attribuée à l'autre session.
 
-| Lot | Session | Commande | Écrit uniquement dans | État |
+## Phase 2 (17-18/12) : trois configurations par modèle, puis profilage
+
+Chacun prend **un modèle** et cherche, en jouant sur les réglages, **trois configurations** :
+
+| Config | Ce qu'on optimise (1 utilisateur, pipeline, 195 questions) | Garde-fou qualité |
+|---|---|---|
+| **pro-TTFT** | TTFT perçu p50 le plus bas (embedding + recherche + reranker + TTFT) | F1 au plus 3 points sous la config de référence du modèle |
+| **pro-TPOT** | TPOT p50 le plus bas | idem |
+| **mid** | bout en bout p50 le plus bas (premier mot + écriture de la réponse) | idem |
+
+| Modèle | Qui | Moteur | Config de référence (déjà mesurée) | Résultats dans |
 |---|---|---|---|---|
-| llama.cpp sur T4 | A | `slurm/llamacpp.slurm` | `results/bench/llamacpp-*-t4_*`, `results/pipeline.jsonl` | fait |
+| **Qwen4-35B-A3B** | **A (Antoine)** | llama.cpp (seul moteur qui le connaît sur FT3) | `llamacpp-qwen4-q4km-engram-ram` : TTFT perçu 252 ms, TPOT 10,4 ms, F1 68,2 | `results/configs_qwen4.jsonl` |
+| **Qwen3.5-35B-A3B** | **B (Nathan)** | vLLM (le plus rapide pour ce modèle ici) | `vllm-moe-int4` : TTFT perçu 112 ms, TPOT 6,9 ms, F1 78,5 | `results/configs_qwen35.jsonl` |
+
+Règles communes, pour que les deux modèles restent comparables :
+- même pipeline (`rag.pipeline`, 200 questions, 5 d'échauffement, même graine), même A100 ;
+- **changer un réglage à la fois** par rapport à la référence, noter l'effet, puis combiner
+  les réglages gagnants ;
+- tag explicite : `<moteur>-<modèle>-<réglage>`, p. ex. `llamacpp-qwen4-q3kxl-k1` ;
+- noter dans le journal la commande exacte de chaque config retenue ;
+- le F1 de Qwen4 est pénalisé par son style (phrases complètes) : le garde-fou se compare
+  à **sa propre** référence, pas à Qwen3.5.
+
+Une fois les 3 configs trouvées : **profilage** de chacune (où va le temps : prefill,
+decode, hors GPU), puis comparaison Qwen4 / Qwen3.5 dans le rapport.
+
+### Tâches A : Qwen4 sur llama.cpp (Antoine)
+
+Leviers, à tester un par un (options vérifiées dans le code de llama.cpp compilé sur FT3) :
+
+| Levier | Joue sur | Comment |
+|---|---|---|
+| Nombre de passages k (1, 3, 5) | TTFT (prompt plus court) | `rag.pipeline --top-k` |
+| Reranker MiniLM, 20 candidats → 1 passage | TTFT sans perdre le bon passage | `--rerank-candidates 20 --top-k 1` |
+| Embedding bge-large | qualité (+4 points de F1 sur Qwen3.5 pour +5 ms) | `--embed BAAI/bge-large-en-v1.5` |
+| Quantification des poids : UD-Q3_K_XL (19,4 Go), UD-IQ4_XS (20,5), UD-Q4_K_M (23,7, déjà là), UD-Q5_K_M (27,0) | TPOT (octets lus) contre qualité | GGUF unsloth à télécharger dans `$STORE/gguf` |
+| Quantification de la table Engram : IQ4_NL (11,5 Go, actuel), Q5_1 (15,4), Q8_0 (21,8) | qualité ; RAM CPU, pas de GPU | dossier `engram/` du dépôt unsloth |
+| MTP : la couche « multi-token » de Qwen4 propose plusieurs tokens d'avance | TPOT | `--mtp` + GGUF `MTP/mtp-Qwen4-35B-A3B-Q4_K.gguf` (1,6 Go) |
+| Flash attention | TTFT et TPOT | `--flash-attn` |
+| Taille de lot du prefill | TTFT | `--batch-size`, `--ubatch-size` |
+| KV cache en 8 bits | TPOT, mémoire | `--cache-type-k q8_0 --cache-type-v q8_0` |
+| Une seule requête à la fois | TTFT / TPOT à 1 utilisateur (KV cache plus petit) | `PARALLEL=1` |
+| Table Engram en RAM (obligatoire) | tout | `--lazy-mode off` (sinon lue sur disque : TTFT ×3,7) |
+
+### Tâches B : Qwen3.5-35B-A3B sur vLLM (Nathan)
+
+Beaucoup de leviers sont déjà mesurés (lots B1 à B5) : partir de ces résultats.
+
+| Levier | Joue sur | Déjà mesuré |
+|---|---|---|
+| Nombre de passages k | TTFT | lot B1 : k = 1 donne 55 ms de TTFT, F1 68 |
+| Reranker MiniLM, 20 candidats → **1 passage** | TTFT sans perdre le bon passage | **à faire** : `NS=20 TOPK=1 ./slurm/run_rerank.sh` (et Qwen3-Reranker-0.6B : `RERANKER=Qwen/Qwen3-Reranker-0.6B SUFFIX=-qwen3 NS=20 TOPK=1 ./slurm/run_rerank.sh`) |
+| Embedding bge-large | qualité | lot B4 : F1 82,2 pour +5 ms |
+| MTP (speculative decoding) | TPOT | lot B2 : 6,9 → 4,5 ms, TTFT +7 à 11 ms |
+| INT4 (GPTQ) contre FP8 sur 2 GPU | TPOT, mémoire | FP8 : TPOT 6,2 ms mais 2 GPU |
+| Taille des morceaux de prefill (chunked prefill) | TTFT | à tester : `--max-num-batched-tokens` |
+| CUDA graphs / mode eager | TPOT | défaut = CUDA graphs ; `--enforce-eager` pour comparer |
+| Part de mémoire GPU réservée | partage avec l'embedding | `--gpu-memory-utilization` (0,85 aujourd'hui) |
+
+Lancement d'une config : `slurm/vllm.slurm` (Qwen3.5) et `slurm/llamacpp.slurm` (Qwen4)
+acceptent `EXTRA_ARGS` (options du serveur), `PIPE_ARGS` (options du pipeline : `--top-k`,
+`--rerank-candidates`, `--embed`), `TAG`, `OUT` et `PIPELINE_ONLY=1` (pipeline seul, sans
+test de charge : plus rapide pour comparer des configs). Exemple :
+```bash
+export MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4 TAG=vllm-moe-int4-rerank20-k1 OUT=results/configs_qwen35.jsonl \
+       PIPELINE_ONLY=1 PIPE_ARGS="--rerank-candidates 20 --top-k 1"
+sbatch --export=ALL slurm/vllm.slurm
+```
+
+### Restent aussi (session A, après les configs)
+- Section du rapport « partage de la mémoire GPU entre les composants » (piste de
+  l'énoncé non encore traitée) : qui occupe quoi sur les 40 Go, et l'embedding ralenti à
+  côté de vLLM (9 → 13-19 ms).
+- TensorRT-LLM (cité par l'énoncé) : non testé, à justifier dans le rapport.
+- Rapport : plan dans [report/PLAN.md](report/PLAN.md).
+
+## Phase 1 (15-16/12) : fait
+
+| Lot | Session | Commande | Résultats | État |
+|---|---|---|---|---|
+| Baseline, vLLM, SGLang, denses, FP8, charge 1 → 64 | A | `slurm/vllm.slurm`, `slurm/sglang.slurm` | `results/pipeline.jsonl`, `results/bench/` | fait |
+| FAISS de 2 000 à 1 M vecteurs | A | `slurm/faiss_scaling.slurm` | `results/` | fait (1 cas sur 12 manquant) |
+| llama.cpp, A100 et T4 | A | `slurm/llamacpp.slurm` | `results/pipeline.jsonl`, `results/bench/llamacpp-*` | fait |
 | Qwen4 (Engram sur disque / en RAM CPU) | A | `slurm/llamacpp.slurm` | `results/pipeline.jsonl`, `results/bench/llamacpp-qwen4-*` | fait |
 | Profilage / roofline | A | `slurm/profile_vllm.slurm` | `results/profiling/` | fait |
-| Nsight Systems : où partent les ~40 ms hors GPU du MoE | A | `slurm/nsys_vllm.slurm` | `results/profiling/nsys_gaps.jsonl` | abandonné : vLLM se fige sous nsys (2 essais) ; limite dans le rapport |
-| Test reranker Qwen3 (0.6B, 4B) contre MiniLM sur le top-20 FAISS | A | job de test | `docs/JOURNAL.md`, `logs/rerank_test_qwen_*` | fait |
-| Cache de préfixe sur Qwen2.5-7B (repris du lot B1) | A | `slurm/topk_prefix.slurm` (`MODEL`, `TAG=vllm-7b-bf16`) | `results/pipeline_topk_prefix.jsonl` (tags `vllm-7b-bf16-k*`) | fait : 1 à 4 ms de gain |
-| Synthèse TTFT | A | `python -m rag.ttft_table` | `docs/JOURNAL.md`, `README.md` | fait |
-| Journal, diapos, documentation, synthèse du rapport | A | – | `docs/`, `README.md` | continu |
-| **B1. Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | fait |
-| **B2. Speculative decoding (MTP)** | **B** | `./slurm/run_spec_decoding.sh` | `results/pipeline_spec.jsonl`, `results/bench/vllm-moe-int4-mtp*`, `results/answers/vllm-moe-int4-mtp*`, `logs/vllm_*` de ces jobs | fait |
-| **B3. Reranker** | **B** | `./slurm/run_rerank.sh` (3 lancements, voir plus bas) | `results/pipeline_rerank.jsonl`, `results/answers/vllm-moe-int4-rerank*`, `logs/rerank_*` | **à relancer** |
-| **B4. Embedding plus gros dans le pipeline** | **B** | `./slurm/run_embed_pipeline.sh` | `results/pipeline_embed.jsonl`, `results/answers/vllm-moe-int4-embed-*`, `logs/vllm_*` de ces jobs | fait |
-| **B5. Quantification du 7B dans vLLM** | **B** | `./slurm/run_quant7b.sh` | `results/pipeline_quant7b.jsonl`, `results/bench/vllm-7b-int*`, `results/answers/vllm-7b-int*`, `logs/vllm_*` de ces jobs | fait |
-| **B6. Figures du rapport par script** | **B** | `python -m rag.figures` (à écrire) | `rag/figures.py`, `docs/figures/` | fait |
+| Nsight Systems sur vLLM | A | `slurm/nsys_vllm.slurm` | – | abandonné : vLLM se fige sous nsys (2 essais) |
+| Reranker Qwen3 (0.6B, 4B) contre MiniLM, test sur le top-20 | A | job de test | `docs/JOURNAL.md` | fait |
+| Cache de préfixe sur Qwen2.5-7B | A | `slurm/topk_prefix.slurm` | `results/pipeline_topk_prefix.jsonl` | fait : 1 à 4 ms |
+| Synthèse TTFT | A | `python -m rag.ttft_table` | `docs/JOURNAL.md` | fait |
+| B1. Top-k + cache de préfixe | B | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl` | fait |
+| B2. Speculative decoding (MTP) | B | `./slurm/run_spec_decoding.sh` | `results/pipeline_spec.jsonl` | fait |
+| B3. Reranker (bge, MiniLM top 3) | B | `./slurm/run_rerank.sh` | `results/pipeline_rerank.jsonl` | fait ; top 1 repris en phase 2 |
+| B4. Embedding bge-base / bge-large | B | `./slurm/run_embed_pipeline.sh` | `results/pipeline_embed.jsonl` | fait |
+| B5. 7B INT8 / INT4 dans vLLM | B | `./slurm/run_quant7b.sh` | `results/pipeline_quant7b.jsonl` | fait : à INT4 égal, le 7B écrit plus vite que le MoE |
+| B6. Figures du rapport | B | `python -m rag.figures` | `docs/figures/` | fait |
 
-Les lots B sont indépendants : les lancer tous d'un coup, ils attendront leur tour dans
-la file. Quand un lot est fini et poussé, la session A
-l'intègre au journal et aux diapos.
-
-Ce que chaque lot apporte (priorité TTFT du prof) :
-- **B1** : nombre de passages (k) contre qualité et TTFT ; gain du cache de préfixe sur le TTFT.
-- **B2** : le modèle propose 1 ou 3 tokens d'avance et les vérifie en une passe : TPOT plus
-  bas pour un utilisateur ? Et que devient le débit sous charge ?
-- **B3** : reclasser 10 à 50 candidats avant le LLM : combien de qualité gagnée pour combien
-  de millisecondes ajoutées avant le premier token ? 1er run avec bge-reranker-base :
-  il dégrade la recherche (voir le journal). Test rapide fait en session A : MiniLM et
-  Qwen3 placent le bon passage 1er dans 85 % des cas (FAISS seul : 71 %). Question à
-  trancher dans le pipeline : **reclasser 20 candidats et n'envoyer qu'un passage** fait-il
-  gagner du TTFT perçu sans perdre de F1 ? `git pull` d'abord, puis 3 lancements :
-  ```bash
-  ./slurm/run_rerank.sh                                                         # MiniLM, top 3, N = 10 20 50
-  NS=20 TOPK=1 ./slurm/run_rerank.sh                                            # MiniLM, top 1
-  RERANKER=Qwen/Qwen3-Reranker-0.6B SUFFIX=-qwen3 NS=20 TOPK=1 ./slurm/run_rerank.sh   # Qwen3, top 1
-  ```
-  Tags attendus : `vllm-moe-int4-rerank{10,20,50}-minilm`, `vllm-moe-int4-rerank20-minilm-k1`,
-  `vllm-moe-int4-rerank20-qwen3-k1`. À comparer avec `vllm-moe-int4-k1-prefix-off` et
-  `vllm-moe-int4` (lot B1).
-- **B4** : bge-base et bge-large au lieu de bge-small. Le modèle d'embedding est sur le
-  chemin du premier token : le Recall@3 et le F1 gagnés valent-ils les ms ajoutées ?
-  Référence déjà mesurée : tag `vllm-moe-int4` (bge-small).
-- **B5 (prioritaire)** : Qwen2.5-7B en INT8 (GPTQ) et INT4 (AWQ) dans vLLM, comparé au BF16 (tag
-  `vllm-7b-bf16`). Hypothèse : TPOT plus bas (moins d'octets lus), TTFT inchangé (prefill
-  limité par le calcul). Qualité : perte d'EM / F1 ? **Pourquoi prioritaire** : on compare
-  aujourd'hui un 7B BF16 à un MoE INT4 ; le 7B INT4 dit quelle part de l'avance du MoE en TPOT
-  vient de l'architecture et quelle part de la quantification.
-- **B6** : écrire `rag/figures.py` (matplotlib, court et commenté, en français) qui lit
-  `results/` et produit dans `docs/figures/` des PNG pour le rapport :
-  1. débit (tok/s) selon le nombre d'utilisateurs : MoE vLLM, MoE SGLang, MoE llama.cpp,
-     7B vLLM (médiane des 3 runs, fichiers `results/bench/<tag>_c<N>_r<R>.json`, clé
-     `output_throughput`) ;
-  2. TTFT perçu en barres empilées (embedding, recherche, reranker, TTFT du LLM) pour les
-     variantes de `rag/ttft_table.py` (réutiliser sa liste `ROWS`) ;
-  3. nombre de passages k : F1 et TTFT selon k (`results/pipeline_topk_prefix.jsonl`) ;
-  4. T4 contre A100 : TPOT et TTFT du 9B Q4_K_M et Q8_0.
-  Une couleur fixe par moteur ou par modèle sur toutes les figures, axes titrés en
-  français, unités. Ne pas modifier `rag/ttft_table.py` ni les résultats.
-
-### Session B : marche à suivre (autre compte FT3)
+### Marche à suivre sur un autre compte FT3
 
 ```bash
 ssh ft3                                       # VPN CY Tech allumé
 git clone https://github.com/iNeKkaa/HPDA-LLM-RAG.git && cd HPDA-LLM-RAG
 ./slurm/setup_env.sh                          # une fois, ~15 min (vLLM 0.19.1 dans $STORE/rag_venv)
-./slurm/run_topk_prefix.sh                    # B1 : 2 jobs A100 (~30 min chacun)
-./slurm/run_spec_decoding.sh                  # B2 : 2 jobs A100 (~40 min chacun)
-./slurm/run_rerank.sh                         # B3 : voir les 3 lancements plus haut
-./slurm/run_embed_pipeline.sh                 # B4 : 2 jobs A100 (~20 min chacun)
-./slurm/run_quant7b.sh                        # B5 : 2 jobs A100 (~40 min chacun)
 squeue -u $USER                               # suivi ; sorties dans logs/
 python -m rag.summarize                       # résultats une fois les jobs finis
 ```
 
-- Le modèle (Qwen3.5-35B-A3B-GPTQ-Int4, ~23 Go) se télécharge tout seul au premier job,
-  dans le `$STORE` du compte.
-- B1 vide le cache de préfixe entre deux valeurs de k pour ne pas fausser la mesure.
-- À pousser ensuite (et seulement les fichiers du lot, voir le tableau) :
-  `git add <fichiers du lot>`, `git commit -m "Résultats <lot>"`, `git pull --rebase`, `git push`.
-- Si un job plante : regarder `logs/<job>.err`, ne pas modifier le code des autres lots,
-  prévenir la session A.
-- **Ne pas** relancer les expériences déjà faites, ni modifier `results/pipeline.jsonl`,
-  `results/bench/` (hors fichiers du lot) ou les scripts de la session A.
+- Les modèles se téléchargent dans le `$STORE` du compte (les nœuds GPU n'ont pas Internet :
+  télécharger depuis le nœud de connexion avant de lancer un job).
+- À pousser ensuite, seulement ses propres fichiers : `git add <fichiers>`,
+  `git commit -m "..."`, `git pull --rebase`, `git push`.
