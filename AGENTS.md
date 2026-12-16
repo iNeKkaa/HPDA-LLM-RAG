@@ -10,6 +10,7 @@ la latence de chaque étape, comparer quantifications, moteurs de service
 qualité ne se dégrade pas. L'énoncé insiste sur la justification des choix et la
 rigueur de la mesure.
 
+Ce qu'on a fait sur le code (leviers testés, corrections) : [docs/CODE.md](docs/CODE.md).
 Le journal détaillé (décisions, résultats, problèmes rencontrés) est dans
 [docs/JOURNAL.md](docs/JOURNAL.md). Le lire avant de modifier quoi que ce soit.
 
