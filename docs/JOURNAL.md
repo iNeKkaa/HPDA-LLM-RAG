@@ -26,8 +26,24 @@ L'avance du MoE en TPOT (6,9 contre 12,6 ms) mélange deux effets : moins de par
 actifs (~3 Md contre 7 Md) **et** une quantification plus forte (INT4 contre BF16). Octets
 relus par token : ~4,4 Go (MoE INT4), ~14 Go (7B BF16), ~5 Go estimés pour un 7B INT4. À
 quantification égale, l'écart de TPOT pourrait être faible, et l'avantage du MoE serait
-surtout la qualité (F1 78 contre 74). Le lot B5 (7B INT4 / INT8 dans vLLM) tranche : passé
-en priorité pour la session B.
+surtout la qualité (F1 78 contre 74). Le lot B5 (7B INT4 / INT8 dans vLLM) tranche.
+
+**Résultat du lot B5 (session B, `results/pipeline_quant7b.jsonl`, `results/bench/vllm-7b-int*`)** :
+
+| 1 utilisateur (pipeline) | 7B BF16 | 7B INT8 (GPTQ) | 7B INT4 (AWQ) | MoE INT4 |
+|---|---|---|---|---|
+| TTFT p50 | 51 ms | 68 ms | 58 ms | 98 ms |
+| TPOT p50 | 12,6 ms | 8,0 ms | **5,8 ms** | 6,9 ms |
+| F1 | 73,9 | 74,1 | 72,6 | **78,4** |
+| Débit 16 / 64 utilisateurs (bench) | 609 / 920 tok/s | 594 / 724 | 692 / 802 | 634 / 846 |
+
+Hypothèse confirmée : **à quantification égale (INT4), le 7B dense écrit plus vite que le
+MoE** (5,8 contre 6,9 ms) et sort son premier mot plus tôt (58 contre 98 ms). L'avance du MoE
+en TPOT venait donc de la quantification, pas de l'architecture. Ce que le MoE apporte
+vraiment : **la qualité** (+6 points de F1 face au 7B INT4). Le MoE reste meilleur sous
+forte charge (846 contre 802 tok/s à 64 utilisateurs). La quantification du 7B ne coûte
+presque rien en qualité (F1 72,6 à 74,1) et n'aide pas le TTFT (prefill limité par le
+calcul ; l'INT8 est même plus lent, 68 ms : déquantification).
 
 Autre mesure liée (lot B1) : de 1 à 10 passages, le TPOT ne bouge que de 3 à 5 % (7B : 12,4 →
 12,8 ms ; MoE : 6,9 → 7,2 ms) alors que le TTFT est multiplié par 5. Le KV cache du contexte
@@ -53,11 +69,16 @@ la baseline.
 | Baseline : Qwen2.5-7B, transformers | 62 ms | 9 ms (14 %) | 54 ms | 143 ms | 1,00× | 74,5 |
 | Même 7B, vLLM | 68 ms | 17 ms (24 %) | 51 ms | 118 ms | 1,21× | 73,9 |
 | Même 7B, vLLM, 5 passages (k = 5) | 90 ms | 17 ms (19 %) | 74 ms | 144 ms | 1,00× | 77,4 |
+| Même 7B INT8 (GPTQ), vLLM | 82 ms | 14 ms (17 %) | 68 ms | 116 ms | 1,24× | 74,1 |
+| Même 7B INT4 (AWQ), vLLM | 70 ms | 12 ms (17 %) | 58 ms | 99 ms | 1,45× | 72,6 |
 | Qwen3.5-9B, vLLM | 83 ms | 17 ms (21 %) | 65 ms | 196 ms | 0,73× | 63,5 |
 | MoE 35B-A3B INT4, vLLM (k = 3) | 112 ms | 14 ms (12 %) | 98 ms | 133 ms | 1,07× | 78,5 |
 | MoE, 1 seul passage (k = 1) | 69 ms | 14 ms (20 %) | 55 ms | 102 ms | 1,40× | 68,2 |
 | MoE + speculative decoding MTP (3) | 123 ms | 14 ms (11 %) | 109 ms | 149 ms | 0,96× | 78,3 |
 | MoE + reranker bge, 20 candidats | 131 ms | 34 ms (26 %) | 98 ms | 153 ms | 0,94× | 63,0 |
+| MoE + reranker MiniLM, 20 candidats | 125 ms | 27 ms (22 %) | 98 ms | 148 ms | 0,97× | 81,2 |
+| MoE + reranker MiniLM, 50 candidats | 143 ms | 43 ms (30 %) | 100 ms | 169 ms | 0,85× | 83,9 |
+| MoE + embedding bge-large | 120 ms | 19 ms (16 %) | 100 ms | 140 ms | 1,02× | 82,2 |
 | MoE FP8 sur 2 GPU | 127 ms | 12 ms (10 %) | 115 ms | 147 ms | 0,97× | 78,3 |
 | MoE, SGLang | 259 ms | 10 ms (4 %) | 249 ms | 294 ms | 0,49× | 78,8 |
 | MoE Q4_K_M, llama.cpp | 215 ms | 10 ms (5 %) | 206 ms | 257 ms | 0,56× | 78,8 |
@@ -79,8 +100,16 @@ Ce qu'on en retient (réponse à la remarque du prof sur le speedup) :
   qualité ou la mémoire, pas le premier mot.
 - L'embedding est plus lent quand il partage le GPU avec vLLM (13 à 19 ms) qu'à côté de
   llama.cpp ou SGLang (9 à 10 ms) ou seul (8,7 ms) : les deux se disputent le GPU.
-- Choix selon le besoin : TTFT minimal → 7B dense (vLLM pour le débit) ; qualité à TTFT
-  raisonnable (~110 ms) → MoE INT4 sur vLLM, k = 3.
+- **Lots B3 et B4 : la qualité s'achète en ms avant le premier mot, et pas cher.** Reranker
+  MiniLM sur 20 candidats : F1 78,5 → 81,2 pour +13 ms ; sur 50 : 83,9 pour +29 ms.
+  Embedding bge-large au lieu de bge-small : F1 82,2 pour +5 ms (Recall@3 0,87 → 0,90 ;
+  bge-base, curieusement, fait moins bien : 0,85). Ces leviers gardent 3 passages : le TTFT
+  du LLM ne change pas, seul le coût du RAG augmente.
+- **Lot B5 : le 7B INT4 est la variante la plus rapide de bout en bout** (99 ms, 1,45×,
+  TPOT 5,8 ms) pour un F1 de 72,6.
+- Choix selon le besoin : TTFT minimal → 7B dense (INT4 sur vLLM pour aussi le TPOT) ;
+  qualité à TTFT raisonnable (~110-125 ms) → MoE INT4 sur vLLM, k = 3, avec bge-large ou un
+  reranker MiniLM (F1 81 à 84).
 
 ### Qwen4-35B-A3B : pourquoi 57B paramètres pour un « 35B »
 

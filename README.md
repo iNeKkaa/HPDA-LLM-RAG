@@ -117,9 +117,9 @@ attribué à l'autre session.
 | **B1. Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | fait |
 | **B2. Speculative decoding (MTP)** | **B** | `./slurm/run_spec_decoding.sh` | `results/pipeline_spec.jsonl`, `results/bench/vllm-moe-int4-mtp*`, `results/answers/vllm-moe-int4-mtp*`, `logs/vllm_*` de ces jobs | fait |
 | **B3. Reranker** | **B** | `./slurm/run_rerank.sh` (3 lancements, voir plus bas) | `results/pipeline_rerank.jsonl`, `results/answers/vllm-moe-int4-rerank*`, `logs/rerank_*` | **à relancer** |
-| **B4. Embedding plus gros dans le pipeline** | **B** | `./slurm/run_embed_pipeline.sh` | `results/pipeline_embed.jsonl`, `results/answers/vllm-moe-int4-embed-*`, `logs/vllm_*` de ces jobs | **à lancer** |
-| **B5. Quantification du 7B dans vLLM** | **B** | `./slurm/run_quant7b.sh` | `results/pipeline_quant7b.jsonl`, `results/bench/vllm-7b-int*`, `results/answers/vllm-7b-int*`, `logs/vllm_*` de ces jobs | **à lancer** |
-| **B6. Figures du rapport par script** | **B** | `python -m rag.figures` (à écrire) | `rag/figures.py`, `docs/figures/` | **à faire** |
+| **B4. Embedding plus gros dans le pipeline** | **B** | `./slurm/run_embed_pipeline.sh` | `results/pipeline_embed.jsonl`, `results/answers/vllm-moe-int4-embed-*`, `logs/vllm_*` de ces jobs | fait |
+| **B5. Quantification du 7B dans vLLM** | **B** | `./slurm/run_quant7b.sh` | `results/pipeline_quant7b.jsonl`, `results/bench/vllm-7b-int*`, `results/answers/vllm-7b-int*`, `logs/vllm_*` de ces jobs | fait |
+| **B6. Figures du rapport par script** | **B** | `python -m rag.figures` (à écrire) | `rag/figures.py`, `docs/figures/` | fait |
 
 Les lots B sont indépendants : les lancer tous d'un coup, ils attendront leur tour dans
 la file. Quand un lot est fini et poussé, la session A
