@@ -108,6 +108,33 @@ plus bas pourquoi ils sont équivalents) :
   modèles hybrides (attention linéaire) comme Qwen3.5, quelle que soit l'option. Pour
   mesurer le cache de préfixe, il faudrait un modèle à attention classique (Qwen2.5-7B).
 
+### Lot B3 (session B) : reranker (`results/pipeline_rerank.jsonl`)
+
+1er run avec **bge-reranker-base** (MoE INT4 sur vLLM, top 3 gardés parmi N candidats) :
+
+| N candidats | Recall@3 | Temps du reranker p50 | Bout en bout p50 | F1 |
+|---|---|---|---|---|
+| 0 (sans) | 0,872 | 0 | 133 ms | 78,4 |
+| 10 | 0,692 | 13 ms | 147 ms | 67,0 |
+| 20 | 0,672 | 20 ms | 153 ms | 63,0 |
+| 50 | 0,646 | 49 ms | 190 ms | 60,6 |
+
+Résultat anormal : le reranker **dégrade** la recherche. Vérifications (job de test, 200
+questions, mêmes 20 candidats FAISS) :
+- notre code n'y est pour rien : bge-reranker-base appelé directement avec transformers
+  (méthode de sa fiche) donne le même Recall@3 de 0,675 ; FP16 et FP32 identiques ;
+- face à des passages tirés au hasard il trouve le bon dans 98,5 % des cas : il ne
+  distingue mal que des passages proches (souvent le même article Wikipédia) ;
+- exemple : « What is a common occurrence during summer days? », il note 0,97 un
+  paragraphe sur un festival de la Saint-Jean à Varsovie et 0,01 le bon (orages d'été) ;
+- un autre reranker, **ms-marco-MiniLM-L6-v2**, donne **0,91** contre 0,87 pour FAISS seul.
+
+Cause exacte non trouvée (modèle peu adapté à SQuAD, ou chargement incorrect par
+transformers 5.20). Le reranker par défaut est maintenant ms-marco-MiniLM-L6-v2 (22M
+paramètres, aussi plus rapide) ; relance à faire par la session B (`./slurm/run_rerank.sh`,
+tags `vllm-moe-int4-rerank*-minilm`). Leçon : un modèle « connu » se vérifie sur ses
+propres données avant d'être mis dans la chaîne.
+
 ### Lot B2 (session B) : speculative decoding MTP (`results/pipeline_spec.jsonl`)
 
 Qwen3.5 embarque une tête MTP qui propose 1 ou 3 tokens d'avance ; le modèle les vérifie
