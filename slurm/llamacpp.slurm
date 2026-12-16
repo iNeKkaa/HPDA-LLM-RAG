@@ -33,6 +33,11 @@ TOKENIZER=${TOKENIZER:-$HF_MODEL}
 PARALLEL=${PARALLEL:-64}
 # PIPELINE_ONLY=1 : pipeline RAG seul, sans test de charge
 PIPELINE_ONLY=${PIPELINE_ONLY:-0}
+# OUT : fichier de résultats du pipeline. PIPE_ARGS : options en plus pour rag.pipeline
+# (phase 2, recherche des configs), p. ex. PIPE_ARGS="--top-k 1" ou
+# PIPE_ARGS="--rerank-candidates 20 --top-k 1" ou PIPE_ARGS="--embed BAAI/bge-large-en-v1.5".
+OUT=${OUT:-results/pipeline.jsonl}
+PIPE_ARGS=${PIPE_ARGS:-}
 # --cache-ram 0 : pas de copie de chaque requête terminée en RAM hôte. Par défaut llama-server
 # sauvegarde l'état de chaque requête (~220 Mio pour Qwen3.5) pour le réutiliser ; avec
 # des prompts tous différents, cela n'ajoute que copies et évictions (TTFT de 1-2 s à 1 utilisateur).
@@ -67,7 +72,7 @@ source "$STORE/rag_venv/bin/activate"
 
 # 1. Pipeline RAG, une requête à la fois
 python -m rag.pipeline --backend api --llm "$HF_MODEL" \
-    --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG"
+    --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG" --out "$OUT" $PIPE_ARGS
 
 # 2. Test de charge, mêmes client et graines que pour vLLM et SGLang
 if [ "$PIPELINE_ONLY" = 1 ]; then exit 0; fi
