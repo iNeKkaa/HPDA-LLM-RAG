@@ -31,6 +31,9 @@ TOKENIZER=${TOKENIZER:-$HF_MODEL}
 # de PARALLEL*1024 tokens (--kv-unified) : sans cela chaque requête est limitée à
 # 1024 tokens et les prompts RAG les plus longs (~1300 tokens) sont refusés.
 PARALLEL=${PARALLEL:-64}
+# CTX : taille totale du KV cache en tokens. Avec PARALLEL=1, mettre CTX=4096 (une seule
+# requête, mais il faut de la place pour les prompts les plus longs).
+CTX=${CTX:-$((PARALLEL * 1024))}
 # PIPELINE_ONLY=1 : pipeline RAG seul, sans test de charge
 PIPELINE_ONLY=${PIPELINE_ONLY:-0}
 # OUT : fichier de résultats du pipeline. PIPE_ARGS : options en plus pour rag.pipeline
@@ -56,7 +59,7 @@ nvidia-smi
 # -ngl 99 : toutes les couches sur le GPU. --jinja : chat template du modèle (nécessaire
 # pour l'enable_thinking=False envoyé par le client).
 "$STORE/llama.cpp/build/bin/llama-server" -m "$STORE/gguf/$GGUF" --alias "$HF_MODEL" \
-    --port "$PORT" -ngl 99 -np "$PARALLEL" -c $((PARALLEL * 1024)) --kv-unified --jinja $EXTRA_ARGS &
+    --port "$PORT" -ngl 99 -np "$PARALLEL" -c "$CTX" --kv-unified --jinja $EXTRA_ARGS &
 SERVER_PID=$!
 trap 'kill $SERVER_PID 2>/dev/null' EXIT
 

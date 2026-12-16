@@ -49,6 +49,8 @@ rag/kernels.py        temps GPU par famille de noyaux, à partir des traces du p
 rag/roofline.py       roofline A100 à partir de results/profiling/kernels.jsonl
 rag/gpu_gaps.py       décomposition du TTFT à partir d'une trace Nsight Systems
 rag/ttft_table.py     tableau de synthèse orienté TTFT : python -m rag.ttft_table
+rag/configs.py        phase 2 : choix des configs pro-TTFT / pro-TPOT / mid d'un modèle
+rag/figures.py        figures du rapport (docs/figures/) : python -m rag.figures
 slurm/                scripts FT3 (installation, jobs)
 results/              résultats bruts (JSONL, JSON de vllm bench)
 logs/                 sorties des jobs SLURM gardées comme preuves
