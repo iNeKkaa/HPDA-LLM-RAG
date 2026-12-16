@@ -3,6 +3,8 @@
 Projet PAH « Déploiement IA HPML » – CY Tech ING3, 2026–2027.
 
 Authors: Antoine Metz (@iNeKkaa)
+Nathan Poireault (@poireaultn)
+Thierry Berard (@ThryB64)
 
 ## Goal
 
