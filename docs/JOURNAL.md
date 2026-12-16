@@ -39,6 +39,7 @@ la baseline.
 |---|---|---|---|---|---|---|
 | Baseline : Qwen2.5-7B, transformers | 62 ms | 9 ms (14 %) | 54 ms | 143 ms | 1,00× | 74,5 |
 | Même 7B, vLLM | 68 ms | 17 ms (24 %) | 51 ms | 118 ms | 1,21× | 73,9 |
+| Même 7B, vLLM, 5 passages (k = 5) | 90 ms | 17 ms (19 %) | 74 ms | 144 ms | 1,00× | 77,4 |
 | Qwen3.5-9B, vLLM | 83 ms | 17 ms (21 %) | 65 ms | 196 ms | 0,73× | 63,5 |
 | MoE 35B-A3B INT4, vLLM (k = 3) | 112 ms | 14 ms (12 %) | 98 ms | 133 ms | 1,07× | 78,5 |
 | MoE, 1 seul passage (k = 1) | 69 ms | 14 ms (20 %) | 55 ms | 102 ms | 1,40× | 68,2 |
@@ -146,6 +147,27 @@ plus bas pourquoi ils sont équivalents) :
   `enable_prefix_caching=False` et 0 % de hits : vLLM 0.19.1 désactive ce cache pour les
   modèles hybrides (attention linéaire) comme Qwen3.5, quelle que soit l'option. Pour
   mesurer le cache de préfixe, il faudrait un modèle à attention classique (Qwen2.5-7B).
+
+**Repris en session A sur Qwen2.5-7B** (vLLM, cache bien actif cette fois :
+`enable_prefix_caching=True` contre `False` dans les logs) :
+
+| k | Tokens de prompt | TTFT p50, cache activé | TTFT p50, désactivé | Bout en bout p50 (activé) | F1 |
+|---|---|---|---|---|---|
+| 1 | 217 | 26,8 ms | 27,9 ms | 92 ms | 64,7 |
+| 3 | 560 | 51,1 ms | 52,0 ms | 116 ms | 73,8 |
+| 5 | 902 | 71,5 ms | 73,5 ms | 140 ms | 77,6 |
+| 10 | 1 748 | 137,5 ms | 141,1 ms | 212 ms | 77,0 |
+
+- **Cache de préfixe : gain de 1 à 4 ms seulement (2 à 3 %).** Taux de réutilisation dans
+  les logs : 1 à 3 %. Dans un RAG, seule la consigne système est commune à toutes les
+  questions ; les passages changent à chaque question. Le cache servirait pour une
+  conversation à plusieurs tours, ou un long document commun, pas pour notre scénario.
+- Le TTFT du 7B croît **proportionnellement** au prompt (27 → 51 → 72 → 138 ms), alors
+  que celui du MoE reste presque plat jusqu'à ~900 tokens (55 → 98 → 99 ms) : le coût du
+  MoE est surtout fixe (lecture des experts, surcoût hors GPU).
+- Sur le 7B, **k = 5 est un bon point** : F1 77,6 (proche du MoE à k = 3 : 78,4) pour un
+  TTFT de 72 ms (contre 98 ms pour le MoE). TTFT perçu ≈ 16 + 72 = 88 ms.
+- Comme pour le MoE, au-delà de k = 5 le F1 ne monte plus et le TTFT double.
 
 ### Lot B3 (session B) : reranker (`results/pipeline_rerank.jsonl`)
 

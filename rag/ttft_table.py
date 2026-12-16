@@ -16,6 +16,7 @@ BASELINE = "hf-7b-bf16"
 ROWS = [
     ("hf-7b-bf16", "Baseline : Qwen2.5-7B, transformers"),
     ("vllm-7b-bf16", "Même 7B, vLLM"),
+    ("vllm-7b-bf16-k5-prefix-off", "Même 7B, vLLM, 5 passages (k = 5)"),
     ("vllm-dense9b-bf16", "Qwen3.5-9B, vLLM"),
     ("vllm-moe-int4", "MoE 35B-A3B INT4, vLLM (k = 3)"),
     ("vllm-moe-int4-k1-prefix-off", "MoE, 1 seul passage (k = 1)"),
