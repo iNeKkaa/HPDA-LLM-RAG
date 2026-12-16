@@ -47,10 +47,11 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Moteur de service | transformers (baseline), vLLM, SGLang, llama.cpp (sur A100) | fait |
 | Quantification | BF16, FP8, INT8 (Q8_0), INT4 (GPTQ, Q4_K_M) | fait |
 | Matériel | A100-PCIE-40GB contre T4 (Turing) : embeddings faits, llama.cpp sur T4 | en cours (Antoine) |
-| Top-k et cache de préfixe | k = 1, 3, 5, 10, cache de préfixe vLLM activé / désactivé | **à lancer (collègue, voir ci-dessous)** |
+| Top-k et cache de préfixe | k = 1, 3, 5, 10, cache de préfixe vLLM activé / désactivé | **à lancer (session B)** |
 | **Qwen4-35B-A3B** (demande du prof) | GGUF INT4 dans llama.cpp ; table Engram (n-grammes, ~20B paramètres) sur GPU ou en RAM CPU | en cours (Antoine) |
 | Profilage | Nsight Systems, roofline (prefill du MoE, quantification sous charge) | à faire (Antoine) |
-| Reranker | bge-reranker-base (déjà téléchargé) | à coder, non attribué |
+| Reranker | bge-reranker-base : N = 0, 10, 20, 50 candidats reclassés, top 3 gardés | **à lancer (session B)** |
+| Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | **à lancer (session B)** |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
 
@@ -79,85 +80,40 @@ attribué à l'autre session.
 | Qwen4 (Engram sur GPU / en RAM CPU) | A | à venir (`slurm/llamacpp.slurm`) | `results/pipeline.jsonl`, `results/bench/llamacpp-qwen4-*` | en cours |
 | Profilage Nsight / roofline | A | à venir | `results/profiling/` | à faire |
 | Journal, diapos, documentation, synthèse du rapport | A | – | `docs/`, `README.md` | continu |
-| **Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | **à lancer** |
+| **B1. Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | **à lancer** |
+| **B2. Speculative decoding (MTP)** | **B** | `./slurm/run_spec_decoding.sh` | `results/pipeline_spec.jsonl`, `results/bench/vllm-moe-int4-mtp*`, `results/answers/vllm-moe-int4-mtp*`, `logs/vllm_*` de ces jobs | **à lancer** |
+| **B3. Reranker** | **B** | `./slurm/run_rerank.sh` | `results/pipeline_rerank.jsonl`, `results/answers/vllm-moe-int4-rerank*`, `logs/rerank_*` | **à lancer** |
 
-Quand le lot B est fini et poussé, la session A l'intègre au journal et aux diapos. Le lot
-suivant de la session B sera ajouté ici (rien d'autre à lancer d'ici là).
+Les trois lots B sont indépendants : les lancer dans l'ordre B1, B2, B3 (ou tous d'un coup,
+ils attendront leur tour dans la file). Quand un lot est fini et poussé, la session A
+l'intègre au journal et aux diapos.
 
-### Lot « top-k + cache de préfixe » : marche à suivre (autre compte FT3)
+Ce que chaque lot apporte (priorité TTFT du prof) :
+- **B1** : nombre de passages (k) contre qualité et TTFT ; gain du cache de préfixe sur le TTFT.
+- **B2** : le modèle propose 1 ou 3 tokens d'avance et les vérifie en une passe : TPOT plus
+  bas pour un utilisateur ? Et que devient le débit sous charge ?
+- **B3** : reclasser 10 à 50 candidats avant le LLM : combien de qualité gagnée pour combien
+  de millisecondes ajoutées avant le premier token ?
+
+### Session B : marche à suivre (autre compte FT3)
 
 ```bash
 ssh ft3                                       # VPN CY Tech allumé
 git clone https://github.com/iNeKkaa/HPDA-LLM-RAG.git && cd HPDA-LLM-RAG
 ./slurm/setup_env.sh                          # une fois, ~15 min (vLLM 0.19.1 dans $STORE/rag_venv)
-./slurm/run_topk_prefix.sh                    # soumet 2 jobs A100 (~30 min chacun)
-squeue -u $USER                               # suivi ; sorties dans logs/topk_<job>.out
-python -m rag.summarize | grep -- "-k"        # résultats une fois les jobs finis
+./slurm/run_topk_prefix.sh                    # B1 : 2 jobs A100 (~30 min chacun)
+./slurm/run_spec_decoding.sh                  # B2 : 2 jobs A100 (~40 min chacun)
+./slurm/run_rerank.sh                         # B3 : 1 job A100 (~40 min)
+squeue -u $USER                               # suivi ; sorties dans logs/
+python -m rag.summarize                       # résultats une fois les jobs finis
 ```
 
 - Le modèle (Qwen3.5-35B-A3B-GPTQ-Int4, ~23 Go) se télécharge tout seul au premier job,
   dans le `$STORE` du compte.
-- Ce que mesure le lot : pour k = 1, 3, 5, 10 passages, la qualité (Recall@k, EM, F1) et la
-  latence (TTFT, bout en bout), avec puis sans cache de préfixe. Le cache est vidé entre
-  deux valeurs de k pour ne pas fausser la mesure.
-- À pousser ensuite (et seulement ça) :
-  `git add results/pipeline_topk_prefix.jsonl results/answers/vllm-moe-int4-k* logs/topk_*.out`
-  puis `git commit -m "Résultats top-k et cache de préfixe"`, `git pull --rebase`, `git push`.
+- B1 vide le cache de préfixe entre deux valeurs de k pour ne pas fausser la mesure.
+- À pousser ensuite (et seulement les fichiers du lot, voir le tableau) :
+  `git add <fichiers du lot>`, `git commit -m "Résultats <lot>"`, `git pull --rebase`, `git push`.
+- Si un job plante : regarder `logs/<job>.err`, ne pas modifier le code des autres lots,
+  prévenir la session A.
 - **Ne pas** relancer les expériences déjà faites, ni modifier `results/pipeline.jsonl`,
-  `results/bench/` ou les scripts des autres lots.
-
-## Choix des modèles
-
-- **Principal : `Qwen/Qwen3.5-35B-A3B`**, un Mixture of Experts (256 experts, 8 actifs par
-  token, ~3B de paramètres actifs). En mémoire c'est un 35B (72 Go en BF16, ne tient pas
-  sur une A100-40GB), mais chaque token décodé ne lit que les experts actifs, comme un ~3B.
-  Avec plusieurs requêtes, les tokens activent des experts différents et plus de poids
-  sont lus : un bon cas d'étude calcul contre mémoire. Seules 10 de ses 40 couches
-  utilisent l'attention complète (les autres une attention linéaire) : petit cache KV.
-- **Références denses, même génération : `Qwen/Qwen3.5-9B`** (BF16 sur 1 GPU) et
-  **`Qwen/Qwen3.5-27B-GPTQ-Int4`** (seules les couches MLP sont en INT4, l'attention reste
-  en BF16 : 26,6 Gio sur le GPU, plus que le MoE INT4 ; il faut
-  `--language-model-only --max-num-seqs 64` pour qu'il tienne sur une A100 de 40 Go).
-  Même famille et même tokenizer que le MoE : un écart de qualité ou de vitesse vient de
-  l'architecture (dense ou MoE), pas d'un modèle plus récent.
-- **`Qwen/Qwen2.5-7B-Instruct`** : baseline naïve dans transformers ; le même modèle dans
-  transformers et dans vLLM isole l'effet du moteur de service. Gardé volontairement.
-- Versions quantifiées officielles (GPTQ-Int4, FP8), licence Apache 2.0, accès libre.
-
-## Contraintes matérielles et logicielles
-
-- FT3 : A100-PCIE-40GB (Ampere) et T4 (Turing, partition `viz`). Ampere a des Tensor
-  Cores INT8/BF16 mais **pas de FP8 natif** : vLLM exécute les poids FP8 en W8A16.
-- Driver 570 = CUDA ≤ 12.8 : vLLM figé en 0.19.1, SGLang en 0.5.10, llama.cpp compilé
-  avec le module `cuda/12.8.0`.
-
-## Organisation
-
-```text
-rag/
-├── data.py           corpus SQuAD + questions avec vérité terrain
-├── retriever.py      modèle d'embedding + index FAISS (CPU/GPU)
-├── prompt.py         prompt commun à tous les générateurs
-├── generator_hf.py   baseline transformers, TTFT / TPOT exacts
-├── generator_api.py  client OpenAI-compatible (vLLM, SGLang, llama.cpp)
-├── metrics.py        EM, F1, Recall@k, MRR
-├── eval_retrieval.py benchmark de la recherche (qualité + latence)
-├── pipeline.py       RAG de bout en bout, latence par étape
-└── summarize.py      résumé des résultats bruts
-slurm/                installation et jobs FT3
-results/              résultats bruts (JSONL, JSON)
-logs/                 sorties des jobs, gardées comme preuves
-docs/                 journal et documentation
-```
-
-## Exécution sur FT3
-
-```bash
-./slurm/setup_env.sh                                   # une fois
-sbatch slurm/baseline.slurm                            # recherche + baseline transformers
-sbatch --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4,TAG=vllm-moe-int4 slurm/vllm.slurm
-python -m rag.summarize                                # résumé des résultats
-```
-
-Les autres jobs (SGLang, llama.cpp, T4, FAISS, embeddings) donnent leur commande en tête
-de leur fichier `.slurm`.
+  `results/bench/` (hors fichiers du lot) ou les scripts de la session A.
