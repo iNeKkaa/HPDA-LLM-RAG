@@ -13,8 +13,10 @@ import statistics
 from collections import defaultdict
 
 
-def pipeline_rows(path="results/pipeline.jsonl"):
-    rows = [json.loads(line) for line in open(path) if line.strip()]
+def pipeline_rows(pattern="results/pipeline*.jsonl"):
+    # Un fichier par lot d'expériences (pipeline.jsonl, pipeline_topk_prefix.jsonl...) :
+    # chacun écrit dans le sien, pas de conflit Git.
+    rows = [json.loads(line) for f in sorted(glob.glob(pattern)) for line in open(f) if line.strip()]
     for r in rows:
         print("%-20s TTFT %6.1f ms  TPOT %5.2f ms  e2e p50/p95 %4.0f/%4.0f ms  EM/F1 %4.1f/%4.1f  embed %4.1f ms"
               % (r["tag"], r["ttft_p50_ms"], r["tpot_p50_ms"], r["e2e_p50_ms"], r["e2e_p95_ms"],

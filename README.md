@@ -41,13 +41,50 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Étape | Variantes | État |
 |---|---|---|
 | Embedding | bge-small, bge-base, bge-large ; A100 et T4 | fait |
-| Recherche vectorielle | FAISS CPU / GPU, Flat / IVF-PQ, de 2k à 1M vecteurs | fait (cuVS impossible : Python ≥ 3.12 requis) |
+| Recherche vectorielle | FAISS CPU / GPU, Flat / IVF-PQ, de 2k à 1M vecteurs, entraînement GPU | fait (cuVS impossible : Python ≥ 3.12 requis) |
 | LLM principal | Qwen3.5-35B-A3B (MoE, ~3B actifs) : GPTQ-Int4 sur 1 A100, FP8 sur 2 A100 | fait |
 | LLM de référence | Qwen3.5-9B BF16, Qwen3.5-27B GPTQ-Int4 ; Qwen2.5-7B pour l'effet du moteur | fait |
-| Moteur de service | transformers (baseline), vLLM, SGLang, llama.cpp | llama.cpp en cours |
-| Quantification | BF16, FP8, INT8 (Q8_0), INT4 (GPTQ, Q4_K_M) | INT8 en cours |
-| Matériel | A100-PCIE-40GB contre T4 (Turing), tous deux sur FT3 | en cours |
-| Profilage | Nsight Systems, roofline | à faire |
+| Moteur de service | transformers (baseline), vLLM, SGLang, llama.cpp (sur A100) | fait |
+| Quantification | BF16, FP8, INT8 (Q8_0), INT4 (GPTQ, Q4_K_M) | fait |
+| Matériel | A100-PCIE-40GB contre T4 (Turing) : embeddings faits, llama.cpp sur T4 | en cours (Antoine) |
+| Top-k et cache de préfixe | k = 1, 3, 5, 10, cache de préfixe vLLM activé / désactivé | **à lancer (collègue, voir ci-dessous)** |
+| Profilage | Nsight Systems, roofline (prefill du MoE, quantification sous charge) | à faire (Antoine) |
+| Reranker | bge-reranker-base (déjà téléchargé) | à coder, non attribué |
+
+Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
+
+## Répartition du travail (pour ne pas se marcher dessus)
+
+Chaque lot écrit dans **ses propres fichiers de résultats** : aucun conflit Git possible.
+Avant de commencer et avant de pousser : `git pull --rebase`.
+
+| Lot | Qui | Commande | Écrit uniquement dans |
+|---|---|---|---|
+| llama.cpp sur T4 | Antoine | (en cours) | `results/bench/llamacpp-*-t4_*`, `results/pipeline.jsonl` |
+| Profilage Nsight / roofline | Antoine | à venir | `results/profiling/` |
+| **Top-k + cache de préfixe** | **collègue** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` |
+
+### Lot « top-k + cache de préfixe » : marche à suivre (autre compte FT3)
+
+```bash
+ssh ft3                                       # VPN CY Tech allumé
+git clone https://github.com/iNeKkaa/HPDA-LLM-RAG.git && cd HPDA-LLM-RAG
+./slurm/setup_env.sh                          # une fois, ~15 min (vLLM 0.19.1 dans $STORE/rag_venv)
+./slurm/run_topk_prefix.sh                    # soumet 2 jobs A100 (~30 min chacun)
+squeue -u $USER                               # suivi ; sorties dans logs/topk_<job>.out
+python -m rag.summarize | grep -- "-k"        # résultats une fois les jobs finis
+```
+
+- Le modèle (Qwen3.5-35B-A3B-GPTQ-Int4, ~23 Go) se télécharge tout seul au premier job,
+  dans le `$STORE` du compte.
+- Ce que mesure le lot : pour k = 1, 3, 5, 10 passages, la qualité (Recall@k, EM, F1) et la
+  latence (TTFT, bout en bout), avec puis sans cache de préfixe. Le cache est vidé entre
+  deux valeurs de k pour ne pas fausser la mesure.
+- À pousser ensuite (et seulement ça) :
+  `git add results/pipeline_topk_prefix.jsonl results/answers/vllm-moe-int4-k* logs/topk_*.out`
+  puis `git commit -m "Résultats top-k et cache de préfixe"`, `git pull --rebase`, `git push`.
+- **Ne pas** relancer les expériences déjà faites, ni modifier `results/pipeline.jsonl`,
+  `results/bench/` ou les scripts des autres lots.
 
 ## Choix des modèles
 
