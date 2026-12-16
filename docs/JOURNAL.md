@@ -83,6 +83,36 @@ plus bas pourquoi ils sont équivalents) :
   modèles hybrides (attention linéaire) comme Qwen3.5, quelle que soit l'option. Pour
   mesurer le cache de préfixe, il faudrait un modèle à attention classique (Qwen2.5-7B).
 
+### Lot B2 (session B) : speculative decoding MTP (`results/pipeline_spec.jsonl`)
+
+Qwen3.5 embarque une tête MTP qui propose 1 ou 3 tokens d'avance ; le modèle les vérifie
+en une seule passe. MoE INT4 sur vLLM :
+
+| | sans MTP | MTP, 1 token | MTP, 3 tokens |
+|---|---|---|---|
+| Pipeline RAG : TTFT p50 | 98 ms | 105 ms | 109 ms |
+| Pipeline RAG : TPOT p50 | 6,9 ms | 5,9 ms | **4,5 ms** |
+| Pipeline RAG : bout en bout p50 / p95 | 133 / 287 ms | 142 / 255 ms | 149 / 217 ms |
+| Pipeline RAG : EM / F1 | 68,7 / 78,5 | 68,2 / 78,5 | 68,2 / 78,3 |
+| Taux d'acceptation (texte RAG) | | 94 à 97 % | 87 à 93 % |
+| Test de charge (tokens aléatoires), 1 utilisateur : TPOT | 7,5 ms | 7,9 ms | 8,2 ms |
+| Test de charge, 64 utilisateurs : débit | 846 tok/s | 750 tok/s | 590 tok/s |
+| Taux d'acceptation (tokens aléatoires) | | 10 à 49 % | 20 à 54 % |
+
+- Sur du vrai RAG, **le décodage est 35 % plus rapide avec 3 tokens** (6,9 → 4,5 ms),
+  qualité inchangée (la vérification garantit la même sortie qu'en glouton). Les réponses
+  recopient le contexte, donc elles sont très prévisibles : presque tout est accepté.
+- Coût : la tête MTP ajoute ~10 ms au TTFT. Avec des réponses courtes (~13 tokens), le
+  gain de bout en bout est nul à la médiane (149 contre 133 ms) mais réel sur la traîne
+  (p95 217 contre 287 ms : les longues réponses en profitent).
+- **Le test de charge de `vllm bench` ne convient pas pour mesurer cette technique** : ses
+  prompts sont des tokens aléatoires, imprévisibles, donc la plupart des tokens proposés
+  sont rejetés et le travail de vérification est perdu (débit −30 % à 64 utilisateurs).
+  Sous forte charge, le GPU est déjà occupé par le batching : le speculative decoding
+  sert surtout à faible charge.
+- Pour l'objectif du prof (répondre vite au premier utilisateur) : MTP aide la vitesse de
+  génération, pas le premier token.
+
 ### Profilage vLLM : où va le temps GPU (`results/profiling/`, `python -m rag.roofline`)
 
 Profileur PyTorch de vLLM, `--enforce-eager`, 5 vraies requêtes RAG (~500 tokens de prompt)

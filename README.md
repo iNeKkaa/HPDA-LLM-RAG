@@ -50,7 +50,7 @@ Même jeu, graine fixe, pour toutes les variantes.
 | **Qwen4-35B-A3B** (demande du prof) | GGUF INT4 dans llama.cpp ; table Engram (n-grammes, ~20B paramètres) lue sur disque à la demande ou chargée en RAM CPU | en cours (Antoine) |
 | Profilage | profileur PyTorch de vLLM, roofline (`python -m rag.roofline`) | fait (Antoine) : prefill du MoE à 13 % du pic |
 | Reranker | bge-reranker-base : N = 0, 10, 20, 50 candidats reclassés, top 3 gardés | **à lancer (session B)** |
-| Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | **à lancer (session B)** |
+| Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | fait (session B) : décodage −35 % sur du vrai RAG, TTFT +10 ms |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
 
@@ -80,7 +80,7 @@ attribué à l'autre session.
 | Profilage / roofline | A | `slurm/profile_vllm.slurm` | `results/profiling/` | fait |
 | Journal, diapos, documentation, synthèse du rapport | A | – | `docs/`, `README.md` | continu |
 | **B1. Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | fait |
-| **B2. Speculative decoding (MTP)** | **B** | `./slurm/run_spec_decoding.sh` | `results/pipeline_spec.jsonl`, `results/bench/vllm-moe-int4-mtp*`, `results/answers/vllm-moe-int4-mtp*`, `logs/vllm_*` de ces jobs | **à lancer** |
+| **B2. Speculative decoding (MTP)** | **B** | `./slurm/run_spec_decoding.sh` | `results/pipeline_spec.jsonl`, `results/bench/vllm-moe-int4-mtp*`, `results/answers/vllm-moe-int4-mtp*`, `logs/vllm_*` de ces jobs | fait |
 | **B3. Reranker** | **B** | `./slurm/run_rerank.sh` | `results/pipeline_rerank.jsonl`, `results/answers/vllm-moe-int4-rerank*`, `logs/rerank_*` | **à lancer** |
 
 Les trois lots B sont indépendants : les lancer dans l'ordre B1, B2, B3 (ou tous d'un coup,
