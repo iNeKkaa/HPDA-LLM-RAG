@@ -5,6 +5,9 @@
 # celui d'un 7B dense.
 # --enforce-eager : sans CUDA graphs, sinon le profileur ne voit pas les noyaux un par un
 # (les durées absolues sont donc un peu plus longues qu'en service normal).
+# --no-enable-prefix-caching : l'échauffement envoie les mêmes questions que les requêtes
+# profilées ; avec le cache de préfixe, une partie du prefill serait sautée (biais vu sur
+# le 7B : 52 % de hits).
 #
 # Utilisation :
 #   sbatch --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4,TAG=vllm-moe-int4 slurm/profile_vllm.slurm
@@ -37,7 +40,7 @@ rm -rf "$TRACES"; mkdir -p "$TRACES/run"
 echo "Nœud : $(hostname) | Job : $SLURM_JOB_ID | Modèle : $MODEL | $(date)"
 
 vllm serve "$MODEL" --port "$PORT" --gpu-memory-utilization 0.85 --max-model-len 8192 \
-    --enforce-eager $EXTRA_ARGS \
+    --enforce-eager --no-enable-prefix-caching $EXTRA_ARGS \
     --profiler-config "{\"profiler\": \"torch\", \"torch_profiler_dir\": \"$TRACES/run\", \"torch_profiler_with_stack\": false}" &
 SERVER_PID=$!
 trap 'kill $SERVER_PID 2>/dev/null' EXIT
