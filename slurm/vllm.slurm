@@ -30,6 +30,7 @@ OUT=${OUT:-results/pipeline.jsonl}
 PIPE_ARGS=${PIPE_ARGS:-}
 # Modèle d'embedding du pipeline (lot B4 : bge-base, bge-large)
 EMBED=${EMBED:-BAAI/bge-small-en-v1.5}
+BENCH_INPUT=${BENCH_INPUT:-700}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -78,7 +79,7 @@ if ! kill -0 $SERVER_PID 2>/dev/null; then echo "Le serveur vLLM est mort pendan
 if [ "$PIPELINE_ONLY" = 1 ]; then exit 0; fi
 
 BENCH="vllm bench serve --model $MODEL --port $PORT --dataset-name random
-       --random-input-len 700 --random-output-len 64 --ignore-eos"
+       --random-input-len $BENCH_INPUT --random-output-len 64 --ignore-eos"
 
 # Échauffement, non sauvegardé : les premières requêtes sous charge déclenchent des initialisations paresseuses
 $BENCH --num-prompts 64 --max-concurrency 16 --seed 999

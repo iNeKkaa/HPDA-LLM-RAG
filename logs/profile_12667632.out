@@ -1,0 +1,388 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12667632. Previous errors about TMPDIR can be discarded
+Nœud : c210-3 | Job : 12667632 | Modèle : Qwen/Qwen3.5-35B-A3B-GPTQ-Int4 | Wed Dec 16 06:54:15 PM CET 2026
+(APIServer pid=1560537) INFO 12-16 18:55:25 [utils.py:299] 
+(APIServer pid=1560537) INFO 12-16 18:55:25 [utils.py:299]        █     █     █▄   ▄█
+(APIServer pid=1560537) INFO 12-16 18:55:25 [utils.py:299]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.19.1
+(APIServer pid=1560537) INFO 12-16 18:55:25 [utils.py:299]   █▄█▀ █     █     █     █  model   Qwen/Qwen3.5-35B-A3B-GPTQ-Int4
+(APIServer pid=1560537) INFO 12-16 18:55:25 [utils.py:299]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=1560537) INFO 12-16 18:55:25 [utils.py:299] 
+(APIServer pid=1560537) INFO 12-16 18:55:25 [utils.py:233] non-default args: {'model_tag': 'Qwen/Qwen3.5-35B-A3B-GPTQ-Int4', 'port': 27632, 'model': 'Qwen/Qwen3.5-35B-A3B-GPTQ-Int4', 'max_model_len': 8192, 'enforce_eager': True, 'gpu_memory_utilization': 0.85, 'enable_prefix_caching': False, 'speculative_config': {'method': 'mtp', 'num_speculative_tokens': 3}, 'profiler_config': ProfilerConfig(profiler='torch', torch_profiler_dir='/mnt/netapp2/Store_uni/home/ulc/cursos/curso370/profiles/vllm-moe-int4-mtp3/run', torch_profiler_with_stack=False, torch_profiler_with_flops=False, torch_profiler_use_gzip=True, torch_profiler_dump_cuda_time_total=True, torch_profiler_record_shapes=False, torch_profiler_with_memory=False, ignore_frontend=False, delay_iterations=0, max_iterations=0, warmup_iterations=0, active_iterations=5, wait_iterations=0)}
+(APIServer pid=1560537) INFO 12-16 18:55:26 [model.py:549] Resolved architecture: Qwen3_5MoeForConditionalGeneration
+(APIServer pid=1560537) INFO 12-16 18:55:26 [model.py:1678] Using max model len 8192
+(APIServer pid=1560537) INFO 12-16 18:55:28 [gptq_marlin.py:229] The model is convertible to gptq_marlin during runtime. Using gptq_marlin kernel.
+(APIServer pid=1560537) INFO 12-16 18:55:28 [model.py:549] Resolved architecture: Qwen3_5MoeMTP
+(APIServer pid=1560537) INFO 12-16 18:55:28 [model.py:1678] Using max model len 262144
+(APIServer pid=1560537) INFO 12-16 18:55:28 [gptq_marlin.py:229] The model is convertible to gptq_marlin during runtime. Using gptq_marlin kernel.
+(APIServer pid=1560537) WARNING 12-16 18:55:28 [speculative.py:512] Enabling num_speculative_tokens > 1 will run multiple times of forward on same MTP layer,which may result in lower acceptance rate
+(APIServer pid=1560537) INFO 12-16 18:55:29 [config.py:281] Setting attention block size to 1072 tokens to ensure that attention page size is >= mamba page size.
+(APIServer pid=1560537) INFO 12-16 18:55:33 [vllm.py:790] Asynchronous scheduling is enabled.
+(APIServer pid=1560537) WARNING 12-16 18:55:33 [vllm.py:848] Enforce eager set, disabling torch.compile and CUDAGraphs. This is equivalent to setting -cc.mode=none -cc.cudagraph_mode=none
+(APIServer pid=1560537) WARNING 12-16 18:55:33 [vllm.py:859] Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+(APIServer pid=1560537) INFO 12-16 18:55:33 [vllm.py:1025] Cudagraph is disabled under eager mode
+(APIServer pid=1560537) INFO 12-16 18:55:33 [compilation.py:292] Enabled custom fusions: norm_quant, act_quant
+(EngineCore pid=1560781) INFO 12-16 18:56:37 [core.py:105] Initializing a V1 LLM engine (v0.19.1) with config: model='Qwen/Qwen3.5-35B-A3B-GPTQ-Int4', speculative_config=SpeculativeConfig(method='mtp', model='Qwen/Qwen3.5-35B-A3B-GPTQ-Int4', num_spec_tokens=3), tokenizer='Qwen/Qwen3.5-35B-A3B-GPTQ-Int4', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=8192, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=gptq_marlin, enforce_eager=True, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False), seed=0, served_model_name=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.NONE: 0>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['all'], 'splitting_ops': [], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_images_per_batch': 0, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'size_asserts': False, 'alignment_asserts': False, 'scalar_asserts': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.NONE: 0>, 'cudagraph_num_of_warmups': 0, 'cudagraph_capture_sizes': [], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': True, 'fuse_act_quant': True, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False}, 'max_cudagraph_capture_size': 0, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}
+(EngineCore pid=1560781) INFO 12-16 18:56:40 [parallel_state.py:1400] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://10.120.210.3:50329 backend=nccl
+(EngineCore pid=1560781) INFO 12-16 18:56:40 [parallel_state.py:1716] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank 0, EPLB rank N/A
+(EngineCore pid=1560781) WARNING 12-16 18:56:41 [__init__.py:206] min_p and logit_bias parameters won't work with speculative decoding.
+(EngineCore pid=1560781) INFO 12-16 18:56:49 [gpu_model_runner.py:4735] Starting to load model Qwen/Qwen3.5-35B-A3B-GPTQ-Int4...
+(EngineCore pid=1560781) INFO 12-16 18:56:49 [cuda.py:390] Using backend AttentionBackendEnum.FLASH_ATTN for vit attention
+(EngineCore pid=1560781) INFO 12-16 18:56:49 [mm_encoder_attention.py:230] Using AttentionBackendEnum.FLASH_ATTN for MMEncoderAttention.
+(EngineCore pid=1560781) INFO 12-16 18:56:51 [gdn_linear_attn.py:147] Using Triton/FLA GDN prefill kernel
+(EngineCore pid=1560781) INFO 12-16 18:56:54 [cuda.py:334] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+(EngineCore pid=1560781) INFO 12-16 18:56:54 [flash_attn.py:596] Using FlashAttention version 2
+(EngineCore pid=1560781) INFO 12-16 18:56:58 [weight_utils.py:848] Prefetching checkpoint files into page cache started (in background)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 10% (2/14)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 20% (3/14)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 30% (5/14)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 40% (6/14)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 50% (7/14)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 60% (9/14)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 70% (10/14)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 80% (12/14)
+(EngineCore pid=1560781) INFO 12-16 18:56:59 [weight_utils.py:825] Prefetching checkpoint files: 90% (13/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:02 [weight_utils.py:825] Prefetching checkpoint files: 100% (14/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:02 [weight_utils.py:843] Prefetching checkpoint files into page cache finished in 3.91s
+(EngineCore pid=1560781) INFO 12-16 18:57:21 [default_loader.py:384] Loading weights took 23.12 seconds
+(EngineCore pid=1560781) INFO 12-16 18:57:24 [gpu_model_runner.py:4759] Loading drafter model...
+(EngineCore pid=1560781) INFO 12-16 18:57:24 [unquantized.py:186] Using TRITON backend for Unquantized MoE
+(EngineCore pid=1560781) INFO 12-16 18:57:25 [weight_utils.py:848] Prefetching checkpoint files into page cache started (in background)
+(EngineCore pid=1560781) INFO 12-16 18:57:25 [weight_utils.py:825] Prefetching checkpoint files: 10% (2/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:25 [weight_utils.py:825] Prefetching checkpoint files: 20% (3/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:25 [weight_utils.py:825] Prefetching checkpoint files: 30% (5/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:25 [weight_utils.py:825] Prefetching checkpoint files: 40% (6/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:25 [weight_utils.py:825] Prefetching checkpoint files: 50% (7/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:26 [weight_utils.py:825] Prefetching checkpoint files: 60% (9/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:26 [weight_utils.py:825] Prefetching checkpoint files: 70% (10/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:26 [weight_utils.py:825] Prefetching checkpoint files: 80% (12/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:26 [weight_utils.py:825] Prefetching checkpoint files: 90% (13/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:26 [weight_utils.py:825] Prefetching checkpoint files: 100% (14/14)
+(EngineCore pid=1560781) INFO 12-16 18:57:26 [weight_utils.py:843] Prefetching checkpoint files into page cache finished in 1.36s
+(EngineCore pid=1560781) INFO 12-16 18:57:29 [default_loader.py:384] Loading weights took 4.27 seconds
+(EngineCore pid=1560781) INFO 12-16 18:57:29 [eagle.py:1377] Detected MTP model. Sharing target model embedding weights with the draft model.
+(EngineCore pid=1560781) INFO 12-16 18:57:29 [eagle.py:1433] Detected MTP model. Sharing target model lm_head weights with the draft model.
+(EngineCore pid=1560781) INFO 12-16 18:57:30 [gpu_model_runner.py:4820] Model loading took 22.63 GiB memory and 40.131492 seconds
+(EngineCore pid=1560781) INFO 12-16 18:57:30 [gpu_model_runner.py:5753] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+(EngineCore pid=1560781) WARNING 12-16 18:57:53 [fused_moe.py:1090] Using default MoE config. Performance might be sub-optimal! Config file not found at /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/rag_venv/lib/python3.10/site-packages/vllm/model_executor/layers/fused_moe/configs/E=256,N=512,device_name=NVIDIA_A100-PCIE-40GB.json
+(EngineCore pid=1560781) INFO 12-16 18:57:54 [gpu_worker.py:436] Available KV cache memory: 8.55 GiB
+(EngineCore pid=1560781) WARNING 12-16 18:57:54 [kv_cache_utils.py:1059] Add 3 padding layers, may waste at most 10.00% KV cache memory
+(EngineCore pid=1560781) INFO 12-16 18:57:54 [kv_cache_utils.py:1319] GPU KV cache size: 101,840 tokens
+(EngineCore pid=1560781) INFO 12-16 18:57:54 [kv_cache_utils.py:1324] Maximum concurrency for 8,192 tokens per request: 19.00x
+(EngineCore pid=1560781) INFO 12-16 18:57:55 [core.py:283] init engine (profile, create kv cache, warmup model) took 25.22 seconds
+(EngineCore pid=1560781) INFO 12-16 18:57:55 [vllm.py:790] Asynchronous scheduling is enabled.
+(EngineCore pid=1560781) WARNING 12-16 18:57:55 [vllm.py:848] Enforce eager set, disabling torch.compile and CUDAGraphs. This is equivalent to setting -cc.mode=none -cc.cudagraph_mode=none
+(EngineCore pid=1560781) WARNING 12-16 18:57:55 [vllm.py:859] Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+(EngineCore pid=1560781) INFO 12-16 18:57:55 [vllm.py:1025] Cudagraph is disabled under eager mode
+(EngineCore pid=1560781) INFO 12-16 18:57:55 [compilation.py:292] Enabled custom fusions: norm_quant, act_quant
+(APIServer pid=1560537) INFO 12-16 18:57:55 [async_llm.py:191] Torch profiler enabled. AsyncLLM CPU traces will be collected under /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/profiles/vllm-moe-int4-mtp3/run
+(APIServer pid=1560537) INFO 12-16 18:57:55 [api_server.py:592] Supported tasks: ['generate']
+(APIServer pid=1560537) WARNING 12-16 18:57:55 [api_router.py:41] Profiler with mode 'torch' is enabled in the API server. This should ONLY be used for local development!
+(APIServer pid=1560537) WARNING 12-16 18:57:56 [model.py:1435] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'temperature': 1.0, 'top_k': 20, 'top_p': 0.95}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=1560537) INFO 12-16 18:57:58 [hf.py:314] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=1560537) INFO 12-16 18:58:05 [base.py:231] Multi-modal warmup completed in 6.543s
+(APIServer pid=1560537) INFO 12-16 18:58:05 [api_server.py:596] Starting vLLM server on http://0.0.0.0:27632
+(APIServer pid=1560537) INFO 12-16 18:58:05 [launcher.py:37] Available routes are:
+(APIServer pid=1560537) INFO 12-16 18:58:05 [launcher.py:46] Route: /openapi.json, Methods: HEAD, GET
+(APIServer pid=1560537) INFO 12-16 18:58:05 [launcher.py:46] Route: /docs, Methods: HEAD, GET
+(APIServer pid=1560537) INFO 12-16 18:58:05 [launcher.py:46] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+(APIServer pid=1560537) INFO 12-16 18:58:05 [launcher.py:46] Route: /redoc, Methods: HEAD, GET
+(APIServer pid=1560537) INFO 12-16 18:58:05 [launcher.py:46] Route: /metrics, Methods: GET
+(APIServer pid=1560537) INFO:     127.0.0.1:47810 - "GET /health HTTP/1.1" 200 OK
+Serveur prêt : Wed Dec 16 06:58:15 PM CET 2026
+(APIServer pid=1560537) INFO 12-16 18:58:36 [loggers.py:259] Engine 000: Avg prompt throughput: 37.8 tokens/s, Avg generation throughput: 12.2 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 3.4%, Prefix cache hit rate: 0.0%
+(APIServer pid=1560537) INFO 12-16 18:58:36 [metrics.py:101] SpecDecoding metrics: Mean acceptance length: 2.63, Accepted throughput: 1.86 tokens/s, Drafted throughput: 3.43 tokens/s, Accepted: 75 tokens, Drafted: 138 tokens, Per-position acceptance rate: 0.804, 0.413, 0.413, Avg Draft acceptance rate: 54.3%
+(APIServer pid=1560537) INFO:     127.0.0.1:47822 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+decode prompt 378 tokens générés 128 durée client 9812.6 ms
+(APIServer pid=1560537) INFO:     127.0.0.1:47822 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+decode prompt 434 tokens générés 128 durée client 4728.9 ms
+(APIServer pid=1560537) INFO:     127.0.0.1:47822 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+decode prompt 491 tokens générés 128 durée client 4401.5 ms
+(APIServer pid=1560537) INFO 12-16 18:58:45 [api_router.py:23] Starting profiler...
+(EngineCore pid=1560781) INFO 12-16 18:58:45 [wrapper.py:176] Torch profiling enabled. Traces will be saved to: /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/profiles/vllm-moe-int4-mtp3/run
+(APIServer pid=1560537) INFO 12-16 18:58:45 [api_router.py:25] Profiler started.
+(APIServer pid=1560537) INFO:     127.0.0.1:47828 - "POST /start_profile HTTP/1.1" 200 OK
+(APIServer pid=1560537) INFO 12-16 18:58:46 [loggers.py:259] Engine 000: Avg prompt throughput: 92.5 tokens/s, Avg generation throughput: 26.2 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1560537) INFO 12-16 18:58:46 [metrics.py:101] SpecDecoding metrics: Mean acceptance length: 2.65, Accepted throughput: 16.70 tokens/s, Drafted throughput: 30.30 tokens/s, Accepted: 167 tokens, Drafted: 303 tokens, Per-position acceptance rate: 0.782, 0.485, 0.386, Avg Draft acceptance rate: 55.1%
+(APIServer pid=1560537) INFO:     127.0.0.1:47838 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+prefill prompt 378 tokens générés 1 durée client 316.0 ms
+(APIServer pid=1560537) INFO:     127.0.0.1:47838 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+prefill prompt 448 tokens générés 1 durée client 727.4 ms
+(APIServer pid=1560537) INFO:     127.0.0.1:47838 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+prefill prompt 496 tokens générés 1 durée client 169.1 ms
+(APIServer pid=1560537) INFO:     127.0.0.1:47838 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+prefill prompt 553 tokens générés 1 durée client 389.4 ms
+(APIServer pid=1560537) INFO:     127.0.0.1:47838 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+prefill prompt 504 tokens générés 1 durée client 169.2 ms
+(APIServer pid=1560537) INFO 12-16 18:58:54 [api_router.py:31] Stopping profiler...
+(APIServer pid=1560537) INFO 12-16 18:58:56 [loggers.py:259] Engine 000: Avg prompt throughput: 237.9 tokens/s, Avg generation throughput: 0.5 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(EngineCore pid=1560781) -------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+(EngineCore pid=1560781)                                                    Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+(EngineCore pid=1560781) -------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+(EngineCore pid=1560781)                  execute_context_1(448)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     702.943ms       200.62%     702.943ms     702.943ms             1  
+(EngineCore pid=1560781)                  execute_context_1(378)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     172.957ms        49.36%     172.957ms     172.957ms             1  
+(EngineCore pid=1560781)                  execute_context_1(553)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     146.414ms        41.79%     146.414ms     146.414ms             1  
+(EngineCore pid=1560781)                  execute_context_1(504)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     145.836ms        41.62%     145.836ms     145.836ms             1  
+(EngineCore pid=1560781)                  execute_context_1(496)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     145.604ms        41.56%     145.604ms     145.604ms             1  
+(EngineCore pid=1560781)                           _moe_C::moe_wna16_marlin_gemm         0.58%       9.307ms         1.43%      22.852ms      57.131us     140.649ms        40.14%     140.649ms     351.623us           400  
+(EngineCore pid=1560781)                                                aten::mm         2.20%      35.227ms         3.11%      49.688ms      33.687us      95.736ms        27.32%      95.736ms      64.906us          1475  
+(EngineCore pid=1560781) void marlin_moe_wna16::Marlin<1125899906909960l, 112...         0.00%       0.000us         0.00%       0.000us       0.000us      89.301ms        25.49%      89.301ms     372.088us           240  
+(EngineCore pid=1560781) void marlin_moe_wna16::Marlin<1125899906909960l, 112...         0.00%       0.000us         0.00%       0.000us       0.000us      51.348ms        14.65%      51.348ms     320.924us           160  
+(EngineCore pid=1560781)                             ChunkGatedDeltaRuleFunction         7.43%     118.712ms         8.99%     143.657ms     957.714us      36.677ms        10.47%      37.641ms     250.943us           150  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_...         0.00%       0.000us         0.00%       0.000us       0.000us      21.721ms         6.20%      21.721ms     193.936us           112  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_...         0.00%       0.000us         0.00%       0.000us       0.000us      19.310ms         5.51%      19.310ms     207.637us            93  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_128x128_ldg8_f2f_stages_...         0.00%       0.000us         0.00%       0.000us       0.000us      18.808ms         5.37%      18.808ms      89.564us           210  
+(EngineCore pid=1560781)                                             aten::copy_         1.03%      16.507ms         2.30%      36.722ms      16.001us      18.530ms         5.29%      18.727ms       8.160us          2295  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us      16.552ms         4.72%      16.552ms     271.344us            61  
+(EngineCore pid=1560781) void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us      13.399ms         3.82%      13.399ms      11.551us          1160  
+(EngineCore pid=1560781)                     merge_16x16_to_64x64_inverse_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      10.457ms         2.98%      10.457ms      69.716us           150  
+(EngineCore pid=1560781)                                      chunk_fwd_kernel_o         0.00%       0.000us         0.00%       0.000us       0.000us       9.681ms         2.76%       9.681ms      64.538us           150  
+(EngineCore pid=1560781)          chunk_gated_delta_rule_fwd_kernel_h_blockdim64         0.00%       0.000us         0.00%       0.000us       0.000us       8.033ms         2.29%       8.033ms      53.554us           150  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_6...         0.00%       0.000us         0.00%       0.000us       0.000us       7.264ms         2.07%       7.264ms      24.457us           297  
+(EngineCore pid=1560781)                                vllm::moe_forward_shared        19.34%     309.055ms        25.33%     404.728ms       1.882ms       6.742ms         1.92%     188.039ms     874.599us           215  
+(EngineCore pid=1560781)                                        fused_moe_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       6.742ms         1.92%       6.742ms     224.747us            30  
+(EngineCore pid=1560781)      triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.71%      11.389ms         1.08%      17.196ms      28.190us       6.135ms         1.75%       6.135ms      10.057us           610  
+(EngineCore pid=1560781)      triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.00%       0.000us         0.00%       0.000us       0.000us       6.135ms         1.75%       6.135ms      10.057us           610  
+(EngineCore pid=1560781)                                vllm::gdn_attention_core        36.08%     576.559ms        48.04%     767.681ms       5.118ms       5.373ms         1.53%      57.127ms     380.848us           150  
+(EngineCore pid=1560781)                                               aten::sum         0.73%      11.627ms         0.83%      13.239ms      57.561us       5.271ms         1.50%       5.271ms      22.920us           230  
+(EngineCore pid=1560781) void at::native::reduce_kernel<128, 4, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       5.271ms         1.50%       5.271ms      24.519us           215  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_6...         0.00%       0.000us         0.00%       0.000us       0.000us       4.405ms         1.26%       4.405ms      21.490us           205  
+(EngineCore pid=1560781)                               _causal_conv1d_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       4.373ms         1.25%       4.373ms      29.156us           150  
+(EngineCore pid=1560781)                                        _C::silu_and_mul         0.15%       2.387ms         0.31%       4.997ms      11.621us       4.201ms         1.20%       4.201ms       9.770us           430  
+(EngineCore pid=1560781) void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bf...         0.00%       0.000us         0.00%       0.000us       0.000us       4.201ms         1.20%       4.201ms       9.770us           430  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fyiard3fsqszuqhy34whhz33xeg4...         0.00%       0.000us         0.00%       0.000us       0.000us       4.131ms         1.18%       4.131ms      10.076us           410  
+(EngineCore pid=1560781)                                 _vllm_fa2_C::varlen_fwd         0.07%       1.156ms         0.18%       2.844ms      43.759us       4.077ms         1.16%       4.112ms      63.266us            65  
+(EngineCore pid=1560781) void flash::flash_fwd_splitkv_kernel<Flash_fwd_kerne...         0.00%       0.000us         0.00%       0.000us       0.000us       3.779ms         1.08%       3.779ms      68.713us            55  
+(EngineCore pid=1560781)                            _moe_C::moe_align_block_size         0.10%       1.640ms         0.34%       5.456ms      25.376us       3.705ms         1.06%       3.705ms      17.232us           215  
+(EngineCore pid=1560781)                                recompute_w_u_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       3.580ms         1.02%       3.580ms      23.866us           150  
+(EngineCore pid=1560781)                                   Lazy Function Loading         0.01%     123.482us         0.01%     123.482us      30.871us       3.418ms         0.98%       3.418ms     854.559us             4  
+(EngineCore pid=1560781)                                    _moe_C::topk_softmax         0.10%       1.619ms         0.22%       3.591ms      16.701us       3.397ms         0.97%       3.397ms      15.802us           215  
+(EngineCore pid=1560781) void vllm::moe::topkGating<8, 256, 4, 16, 32, int, _...         0.00%       0.000us         0.00%       0.000us       0.000us       3.397ms         0.97%       3.397ms      15.802us           215  
+(EngineCore pid=1560781)                                             aten::index         0.33%       5.202ms         0.79%      12.606ms      50.422us       3.288ms         0.94%       4.060ms      16.240us           250  
+(EngineCore pid=1560781)                                               aten::mul         0.18%       2.812ms         0.26%       4.208ms      15.029us       2.941ms         0.84%       2.941ms      10.505us           280  
+(EngineCore pid=1560781)                          Memcpy DtoD (Device -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us       2.710ms         0.77%       2.710ms       5.892us           460  
+(EngineCore pid=1560781) void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       2.453ms         0.70%       2.453ms      11.409us           215  
+(EngineCore pid=1560781) void vllm::moe::moe_align_block_size_kernel<int>(int...         0.00%       0.000us         0.00%       0.000us       0.000us       2.392ms         0.68%       2.392ms      11.127us           215  
+(EngineCore pid=1560781) void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       2.331ms         0.67%       2.331ms      14.568us           160  
+(EngineCore pid=1560781) std::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us       2.197ms         0.63%       2.197ms      10.267us           214  
+(EngineCore pid=1560781)                                  aten::_index_put_impl_         0.21%       3.323ms         0.80%      12.805ms      41.984us       2.079ms         0.59%       4.059ms      13.309us           305  
+(EngineCore pid=1560781) void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       2.079ms         0.59%       2.079ms      13.413us           155  
+(EngineCore pid=1560781)                         chunk_scaled_dot_kkt_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       1.980ms         0.57%       1.980ms      13.199us           150  
+(EngineCore pid=1560781)                                      l2norm_fwd_kernel2         0.00%       0.000us         0.00%       0.000us       0.000us       1.914ms         0.55%       1.914ms       6.380us           300  
+(EngineCore pid=1560781)                                   layer_norm_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       1.850ms         0.53%       1.850ms      12.335us           150  
+(EngineCore pid=1560781) void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us       1.811ms         0.52%       1.811ms       4.894us           370  
+(EngineCore pid=1560781)                                               aten::add         0.17%       2.723ms         0.27%       4.235ms      17.647us       1.757ms         0.50%       1.757ms       7.321us           240  
+(EngineCore pid=1560781)                                             aten::fill_         0.15%       2.475ms         0.29%       4.596ms      11.211us       1.732ms         0.49%       1.732ms       4.225us           410  
+(EngineCore pid=1560781)                                           aten::sigmoid         0.20%       3.262ms         0.30%       4.798ms      17.136us       1.710ms         0.49%       1.710ms       6.109us           280  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.710ms         0.49%       1.710ms       6.109us           280  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.679ms         0.48%       1.679ms       7.811us           215  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.604ms         0.46%       1.604ms       5.345us           300  
+(EngineCore pid=1560781) void cutlass::Kernel2<cutlass_80_tensorop_s16816gemm...         0.00%       0.000us         0.00%       0.000us       0.000us       1.496ms         0.43%       1.496ms      11.420us           131  
+(EngineCore pid=1560781) void vllm::moe::count_and_sort_expert_tokens_kernel<...         0.00%       0.000us         0.00%       0.000us       0.000us       1.312ms         0.37%       1.312ms       6.104us           215  
+(EngineCore pid=1560781)                                      aten::masked_fill_         0.10%       1.531ms         0.17%       2.727ms      18.182us       1.195ms         0.34%       1.195ms       7.964us           150  
+(EngineCore pid=1560781) void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       1.195ms         0.34%       1.195ms       7.964us           150  
+(EngineCore pid=1560781) void cublasLt::splitKreduce_kernel<32, 16, int, __nv...         0.00%       0.000us         0.00%       0.000us       0.000us       1.086ms         0.31%       1.086ms       5.934us           183  
+(EngineCore pid=1560781)                        chunk_local_cumsum_scalar_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       1.032ms         0.29%       1.032ms       6.880us           150  
+(EngineCore pid=1560781)                                 fused_gdn_gating_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     999.586us         0.29%     999.586us       6.664us           150  
+(EngineCore pid=1560781) void cublasLt::splitKreduce_kernel<32, 16, int, floa...         0.00%       0.000us         0.00%       0.000us       0.000us     918.721us         0.26%     918.721us       5.341us           172  
+(EngineCore pid=1560781) void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     917.062us         0.26%     917.062us      11.463us            80  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fxort7gtn3htqkk7cym5cw2ipam6...         0.00%       0.000us         0.00%       0.000us       0.000us     867.978us         0.25%     867.978us      15.781us            55  
+(EngineCore pid=1560781)                   _C_cache_ops::reshape_and_cache_flash         0.03%     480.649us         0.06%     997.882us      15.352us     822.275us         0.23%     822.275us      12.650us            65  
+(EngineCore pid=1560781) void vllm::reshape_and_cache_flash_kernel<__nv_bfloa...         0.00%       0.000us         0.00%       0.000us       0.000us     822.275us         0.23%     822.275us      12.650us            65  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us     805.351us         0.23%     805.351us      19.643us            41  
+(EngineCore pid=1560781) void cutlass::Kernel2<cutlass_80_tensorop_bf16_s1681...         0.00%       0.000us         0.00%       0.000us       0.000us     673.956us         0.19%     673.956us      11.233us            60  
+(EngineCore pid=1560781)                                       aten::bitwise_not         0.07%       1.178ms         0.12%       1.920ms      12.797us     592.097us         0.17%     592.097us       3.947us           150  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     592.097us         0.17%     592.097us       3.947us           150  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     488.420us         0.14%     488.420us       7.514us            65  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fgx4notuxwe2hjm5lng6vja3hvyi...         0.00%       0.000us         0.00%       0.000us       0.000us     478.178us         0.14%     478.178us       8.694us            55  
+(EngineCore pid=1560781)                                            aten::argmax         0.03%     494.050us         0.05%     816.349us      32.654us     474.661us         0.14%     474.661us      18.986us            25  
+(EngineCore pid=1560781)                                   _triton_mrope_forward         0.00%       0.000us         0.00%       0.000us       0.000us     388.291us         0.11%     388.291us       5.974us            65  
+(EngineCore pid=1560781) void gemv2T_kernel_val<int, int, __nv_bfloat16, floa...         0.00%       0.000us         0.00%       0.000us       0.000us     331.365us         0.09%     331.365us       8.082us            41  
+(EngineCore pid=1560781) void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us     303.043us         0.09%     303.043us      20.203us            15  
+(EngineCore pid=1560781)                                        cuLaunchKernelEx         0.75%      11.910ms         0.75%      11.910ms       6.672us     270.912us         0.08%     270.912us       0.152us          1785  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fhnn4zxegnjljey556vzn4p5najg...         0.00%       0.000us         0.00%       0.000us       0.000us     262.308us         0.07%     262.308us      13.115us            20  
+(EngineCore pid=1560781)                                               aten::sub         0.05%     722.682us         0.07%       1.136ms      11.962us     219.165us         0.06%     219.165us       2.307us            95  
+(EngineCore pid=1560781)                                               aten::cat         0.03%     509.811us         0.05%     860.627us      21.516us     193.794us         0.06%     193.794us       4.845us            40  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fyqqsj4xnogj5onie3u2bvhxk7g5...         0.00%       0.000us         0.00%       0.000us       0.000us     180.065us         0.05%     180.065us       6.002us            30  
+(EngineCore pid=1560781)                          Memcpy HtoD (Pinned -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us     171.202us         0.05%     171.202us       2.140us            80  
+(EngineCore pid=1560781) void flash::flash_fwd_splitkv_kernel<Flash_fwd_kerne...         0.00%       0.000us         0.00%       0.000us       0.000us     167.266us         0.05%     167.266us      16.727us            10  
+(EngineCore pid=1560781) void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us     164.643us         0.05%     164.643us       4.116us            40  
+(EngineCore pid=1560781)                            _compute_slot_mapping_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     137.507us         0.04%     137.507us       6.875us            20  
+(EngineCore pid=1560781)                                  _zero_kv_blocks_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     124.961us         0.04%     124.961us      24.992us             5  
+(EngineCore pid=1560781)                                         Memset (Device)         0.00%       0.000us         0.00%       0.000us       0.000us     120.706us         0.03%     120.706us       1.947us            62  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fxlpg5aqn5irssjpmpsezabafyaa...         0.00%       0.000us         0.00%       0.000us       0.000us     109.602us         0.03%     109.602us       5.480us            20  
+(EngineCore pid=1560781) void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     106.945us         0.03%     106.945us       5.347us            20  
+(EngineCore pid=1560781)                        Memcpy HtoD (Pageable -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us     105.627us         0.03%     105.627us       2.113us            50  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fgz6ihqhfjtpk3xrgsb3a46d72c3...         0.00%       0.000us         0.00%       0.000us       0.000us     105.505us         0.03%     105.505us       5.275us            20  
+(EngineCore pid=1560781) void flash::flash_fwd_splitkv_combine_kernel<Flash_f...         0.00%       0.000us         0.00%       0.000us       0.000us     105.441us         0.03%     105.441us      13.180us             8  
+(EngineCore pid=1560781) void at::native::(anonymous namespace)::CatArrayBatc...         0.00%       0.000us         0.00%       0.000us       0.000us      99.777us         0.03%      99.777us       6.652us            15  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      96.607us         0.03%      96.607us       3.220us            30  
+(EngineCore pid=1560781) void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us      90.658us         0.03%      90.658us      18.132us             5  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      74.372us         0.02%      74.372us       3.719us            20  
+(EngineCore pid=1560781) -------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+(EngineCore pid=1560781) Self CPU time total: 1.598s
+(EngineCore pid=1560781) Self CUDA time total: 350.388ms
+(EngineCore pid=1560781) 
+(EngineCore pid=1560781) INFO 12-16 18:59:04 [wrapper.py:66] Profiler stopped successfully.
+(APIServer pid=1560537) INFO 12-16 18:59:04 [api_router.py:33] Profiler stopped.
+(APIServer pid=1560537) INFO:     127.0.0.1:47842 - "POST /stop_profile HTTP/1.1" 200 OK
+(APIServer pid=1560537) INFO 12-16 18:59:06 [loggers.py:259] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+vllm-moe-int4-mtp3 / prefill : 347.2 ms de noyaux GPU
+  MoE (experts, routage)                 154.5 ms   44.5 %
+  GEMM / GEMV (couches denses)            95.7 ms   27.5 %
+  attention linéaire                      39.1 ms   11.3 %
+  copies, échantillonnage, autres         36.8 ms   10.6 %
+  normalisation, activation               16.2 ms    4.7 %
+  attention complète                       4.9 ms    1.4 %
+  noyaux les plus longs :
+       140.6 ms  void marlin_moe_wna16::Marlin<1125899906909960l, 1125899907892224l, 1125899906909960l, 112
+        21.7 ms  ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_64x3_tn
+        19.3 ms  ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_32x3_tn
+        18.8 ms  ampere_bf16_s16816gemm_bf16_128x128_ldg8_f2f_stages_64x3_tn
+        16.6 ms  ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x5_tn
+(APIServer pid=1560537) INFO 12-16 18:59:25 [api_router.py:23] Starting profiler...
+(APIServer pid=1560537) INFO 12-16 18:59:25 [api_router.py:25] Profiler started.
+(APIServer pid=1560537) INFO:     127.0.0.1:47846 - "POST /start_profile HTTP/1.1" 200 OK
+(APIServer pid=1560537) INFO 12-16 18:59:36 [loggers.py:259] Engine 000: Avg prompt throughput: 37.8 tokens/s, Avg generation throughput: 2.1 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 3.4%, Prefix cache hit rate: 0.0%
+(APIServer pid=1560537) INFO 12-16 18:59:36 [metrics.py:101] SpecDecoding metrics: Mean acceptance length: 2.50, Accepted throughput: 0.24 tokens/s, Drafted throughput: 0.48 tokens/s, Accepted: 12 tokens, Drafted: 24 tokens, Per-position acceptance rate: 0.750, 0.375, 0.375, Avg Draft acceptance rate: 50.0%
+(APIServer pid=1560537) INFO:     127.0.0.1:47858 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+decode prompt 378 tokens générés 128 durée client 6903.7 ms
+(APIServer pid=1560537) INFO 12-16 18:59:46 [loggers.py:259] Engine 000: Avg prompt throughput: 44.8 tokens/s, Avg generation throughput: 18.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 3.4%, Prefix cache hit rate: 0.0%
+(APIServer pid=1560537) INFO 12-16 18:59:46 [metrics.py:101] SpecDecoding metrics: Mean acceptance length: 2.55, Accepted throughput: 11.50 tokens/s, Drafted throughput: 22.20 tokens/s, Accepted: 115 tokens, Drafted: 222 tokens, Per-position acceptance rate: 0.757, 0.419, 0.378, Avg Draft acceptance rate: 51.8%
+(APIServer pid=1560537) INFO:     127.0.0.1:47858 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+decode prompt 448 tokens générés 128 durée client 7186.4 ms
+(APIServer pid=1560537) INFO:     127.0.0.1:47858 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+decode prompt 496 tokens générés 128 durée client 6277.3 ms
+(APIServer pid=1560537) INFO 12-16 18:59:56 [loggers.py:259] Engine 000: Avg prompt throughput: 104.9 tokens/s, Avg generation throughput: 19.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 3.4%, Prefix cache hit rate: 0.0%
+(APIServer pid=1560537) INFO 12-16 18:59:56 [metrics.py:101] SpecDecoding metrics: Mean acceptance length: 2.71, Accepted throughput: 12.50 tokens/s, Drafted throughput: 21.90 tokens/s, Accepted: 125 tokens, Drafted: 219 tokens, Per-position acceptance rate: 0.767, 0.562, 0.384, Avg Draft acceptance rate: 57.1%
+(APIServer pid=1560537) INFO:     127.0.0.1:47858 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+decode prompt 553 tokens générés 128 durée client 5206.8 ms
+(APIServer pid=1560537) INFO:     127.0.0.1:47858 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+decode prompt 504 tokens générés 128 durée client 5860.4 ms
+(APIServer pid=1560537) INFO 12-16 19:00:06 [loggers.py:259] Engine 000: Avg prompt throughput: 50.4 tokens/s, Avg generation throughput: 23.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1560537) INFO 12-16 19:00:06 [metrics.py:101] SpecDecoding metrics: Mean acceptance length: 3.26, Accepted throughput: 16.50 tokens/s, Drafted throughput: 21.90 tokens/s, Accepted: 165 tokens, Drafted: 219 tokens, Per-position acceptance rate: 0.836, 0.740, 0.685, Avg Draft acceptance rate: 75.3%
+(APIServer pid=1560537) INFO 12-16 19:00:06 [api_router.py:31] Stopping profiler...
+(APIServer pid=1560537) INFO 12-16 19:00:16 [loggers.py:259] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1560537) INFO 12-16 19:07:16 [api_router.py:33] Profiler stopped.
+(APIServer pid=1560537) INFO:     127.0.0.1:47864 - "POST /stop_profile HTTP/1.1" 200 OK
+vllm-moe-int4-mtp3 / decode : 4991.6 ms de noyaux GPU
+  GEMM / GEMV (couches denses)          2220.7 ms   44.5 %
+  MoE (experts, routage)                1106.3 ms   22.2 %
+  copies, échantillonnage, autres        807.9 ms   16.2 %
+  normalisation, activation              565.2 ms   11.3 %
+  attention complète                     196.2 ms    3.9 %
+  attention linéaire                      95.3 ms    1.9 %
+  noyaux les plus longs :
+      1202.8 ms  ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x5_tn
+       771.2 ms  void marlin_moe_wna16::Marlin<1125899906909960l, 1125899907892224l, 1125899906909960l, 112
+       424.8 ms  void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native:
+       225.2 ms  void cublasLt::splitKreduce_kernel<32, 16, int, float, __nv_bfloat16, float, __nv_bfloat16
+       222.0 ms  ampere_s16816gemm_bf16_64x64_ldg8_stages_64x6_tn
+(EngineCore pid=1560781) -------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+(EngineCore pid=1560781)                                                    Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+(EngineCore pid=1560781) -------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+(EngineCore pid=1560781)                    execute_context_0(0)_generation_1(4)         0.00%       0.000us         0.00%       0.000us       0.000us       52.152s      1023.24%       52.152s     113.373ms           460  
+(EngineCore pid=1560781)                                                aten::mm         5.90%        1.785s         8.53%        2.581s      37.223us        2.221s        43.57%        2.221s      32.039us         69325  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f...         0.00%       0.000us         0.00%       0.000us       0.000us        1.203s        23.60%        1.203s     115.536us         10411  
+(EngineCore pid=1560781)                           _moe_C::moe_wna16_marlin_gemm         1.42%     428.479ms         3.55%        1.074s      57.139us     771.172ms        15.13%     771.500ms      41.037us         18800  
+(EngineCore pid=1560781) void marlin_moe_wna16::Marlin<1125899906909960l, 112...         0.00%       0.000us         0.00%       0.000us       0.000us     624.129ms        12.25%     624.129ms      33.920us         18400  
+(EngineCore pid=1560781)                                             aten::copy_         2.18%     659.333ms         4.40%        1.331s      13.397us     482.640ms         9.47%     485.916ms       4.891us         99355  
+(EngineCore pid=1560781) void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us     350.716ms         6.88%     350.716ms       6.433us         54520  
+(EngineCore pid=1560781)                                vllm::gdn_attention_core         8.91%        2.698s        12.99%        3.933s     557.850us     238.803ms         4.69%     461.040ms      65.396us          7050  
+(EngineCore pid=1560781) void cublasLt::splitKreduce_kernel<32, 16, int, floa...         0.00%       0.000us         0.00%       0.000us       0.000us     225.209ms         4.42%     225.209ms       5.002us         45022  
+(EngineCore pid=1560781)        ampere_s16816gemm_bf16_64x64_ldg8_stages_64x6_tn         0.00%       0.000us         0.00%       0.000us       0.000us     222.024ms         4.36%     222.024ms      11.772us         18860  
+(EngineCore pid=1560781) void cutlass::Kernel2<cutlass_80_tensorop_s16816gemm...         0.00%       0.000us         0.00%       0.000us       0.000us     206.405ms         4.05%     206.405ms      21.081us          9791  
+(EngineCore pid=1560781)           fused_sigmoid_gating_delta_rule_update_kernel         0.00%       0.000us         0.00%       0.000us       0.000us     178.810ms         3.51%     178.810ms      25.914us          6900  
+(EngineCore pid=1560781)      triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         1.71%     518.213ms         2.60%     788.038ms      27.486us     177.742ms         3.49%     177.753ms       6.200us         28670  
+(EngineCore pid=1560781)      triton_red_fused__to_copy_add_mean_mul_pow_rsqrt_0         0.00%       0.000us         0.00%       0.000us       0.000us     177.742ms         3.49%     177.742ms       6.200us         28670  
+(EngineCore pid=1560781)                                 _vllm_fa2_C::varlen_fwd         0.17%      50.960ms         0.43%     130.522ms      42.724us     176.535ms         3.46%     178.283ms      58.358us          3055  
+(EngineCore pid=1560781) void flash::flash_fwd_splitkv_kernel<Flash_fwd_kerne...         0.00%       0.000us         0.00%       0.000us       0.000us     161.955ms         3.18%     161.955ms      62.652us          2585  
+(EngineCore pid=1560781)                  execute_context_1(378)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     148.929ms         2.92%     148.929ms     148.929ms             1  
+(EngineCore pid=1560781)                  execute_context_1(496)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     147.319ms         2.89%     147.319ms     147.319ms             1  
+(EngineCore pid=1560781)                  execute_context_1(553)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     145.499ms         2.85%     145.499ms     145.499ms             1  
+(EngineCore pid=1560781)                  execute_context_1(448)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     145.312ms         2.85%     145.312ms     145.312ms             1  
+(EngineCore pid=1560781)                  execute_context_1(504)_generation_0(0)         0.00%       0.000us         0.00%       0.000us       0.000us     145.220ms         2.85%     145.220ms     145.220ms             1  
+(EngineCore pid=1560781)                            _moe_C::moe_align_block_size         0.26%      78.468ms         0.84%     255.400ms      25.275us     131.803ms         2.59%     131.829ms      13.046us         10105  
+(EngineCore pid=1560781)                                    _moe_C::topk_softmax         0.26%      78.023ms         0.57%     172.719ms      17.092us     129.361ms         2.54%     129.375ms      12.803us         10105  
+(EngineCore pid=1560781) void vllm::moe::topkGating<8, 256, 4, 16, 32, int, _...         0.00%       0.000us         0.00%       0.000us       0.000us     129.361ms         2.54%     129.361ms      12.802us         10105  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fyiard3fsqszuqhy34whhz33xeg4...         0.00%       0.000us         0.00%       0.000us       0.000us     117.987ms         2.31%     117.987ms       6.123us         19270  
+(EngineCore pid=1560781) void cutlass::Kernel2<cutlass_80_tensorop_bf16_s1681...         0.00%       0.000us         0.00%       0.000us       0.000us     110.992ms         2.18%     110.992ms      11.696us          9490  
+(EngineCore pid=1560781)                                               aten::sum         0.57%     173.979ms         0.88%     265.043ms      18.586us     108.711ms         2.13%     108.733ms       7.625us         14260  
+(EngineCore pid=1560781) void at::native::reduce_kernel<128, 4, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us     108.711ms         2.13%     108.711ms      10.758us         10105  
+(EngineCore pid=1560781)                                        _C::silu_and_mul         0.36%     108.108ms         0.75%     226.634ms      11.214us     104.727ms         2.05%     104.732ms       5.182us         20210  
+(EngineCore pid=1560781) void vllm::act_and_mul_kernel<c10::BFloat16, __nv_bf...         0.00%       0.000us         0.00%       0.000us       0.000us     104.727ms         2.05%     104.727ms       5.182us         20210  
+(EngineCore pid=1560781) void marlin_moe_wna16::Marlin<1125899906909960l, 112...         0.00%       0.000us         0.00%       0.000us       0.000us      95.649ms         1.88%      95.649ms     398.537us           240  
+(EngineCore pid=1560781) void vllm::moe::moe_align_block_size_kernel<int>(int...         0.00%       0.000us         0.00%       0.000us       0.000us      89.379ms         1.75%      89.379ms       8.845us         10105  
+(EngineCore pid=1560781)                                               aten::mul         0.43%     130.133ms         0.65%     196.263ms      14.914us      85.928ms         1.69%      85.935ms       6.530us         13160  
+(EngineCore pid=1560781)                          Memcpy DtoD (Device -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us      83.335ms         1.64%      83.335ms       3.814us         21850  
+(EngineCore pid=1560781) void at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us      74.052ms         1.45%      74.052ms       7.328us         10105  
+(EngineCore pid=1560781)                                vllm::moe_forward_shared        17.16%        5.193s        33.30%       10.079s     997.461us      74.004ms         1.45%        1.993s     197.232us         10105  
+(EngineCore pid=1560781)                                        fused_moe_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      74.004ms         1.45%      74.004ms      52.485us          1410  
+(EngineCore pid=1560781)                                             aten::index         0.51%     152.997ms         1.35%     408.372ms      45.425us      67.646ms         1.33%      94.617ms      10.525us          8990  
+(EngineCore pid=1560781)        ampere_s16816gemm_bf16_64x64_ldg8_stages_64x5_tn         0.00%       0.000us         0.00%       0.000us       0.000us      57.310ms         1.12%      57.310ms       8.306us          6900  
+(EngineCore pid=1560781) std::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us      55.774ms         1.09%      55.774ms       5.914us          9430  
+(EngineCore pid=1560781)                            _causal_conv1d_update_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      54.378ms         1.07%      54.378ms       7.881us          6900  
+(EngineCore pid=1560781)                                           aten::sigmoid         0.50%     152.295ms         0.74%     224.364ms      17.049us      53.043ms         1.04%      53.048ms       4.031us         13160  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      53.043ms         1.04%      53.043ms       4.031us         13160  
+(EngineCore pid=1560781) void marlin_moe_wna16::Marlin<1125899906909960l, 112...         0.00%       0.000us         0.00%       0.000us       0.000us      51.394ms         1.01%      51.394ms     321.210us           160  
+(EngineCore pid=1560781) void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      42.513ms         0.83%      42.513ms      11.307us          3760  
+(EngineCore pid=1560781) void vllm::moe::count_and_sort_expert_tokens_kernel<...         0.00%       0.000us         0.00%       0.000us       0.000us      42.424ms         0.83%      42.424ms       4.198us         10105  
+(EngineCore pid=1560781)                                               aten::add         0.39%     116.573ms         0.64%     193.536ms      17.515us      42.207ms         0.83%      42.207ms       3.820us         11050  
+(EngineCore pid=1560781) std::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us      41.092ms         0.81%      41.092ms      16.345us          2514  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      39.386ms         0.77%      39.386ms       3.898us         10105  
+(EngineCore pid=1560781)                             ChunkGatedDeltaRuleFunction         0.40%     120.188ms         0.48%     146.593ms     977.290us      38.342ms         0.75%      39.886ms     265.904us           150  
+(EngineCore pid=1560781)                                   layer_norm_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      35.750ms         0.70%      35.750ms       5.071us          7050  
+(EngineCore pid=1560781)                                            aten::argmax         0.09%      26.613ms         0.14%      43.760ms      31.146us      27.948ms         0.55%      27.948ms      19.892us          1405  
+(EngineCore pid=1560781)                                             aten::fill_         0.17%      50.246ms         0.31%      93.458ms       7.284us      26.310ms         0.52%      26.314ms       2.051us         12830  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_6...         0.00%       0.000us         0.00%       0.000us       0.000us      25.398ms         0.50%      25.398ms      33.551us           757  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      23.903ms         0.47%      23.903ms       3.320us          7200  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_...         0.00%       0.000us         0.00%       0.000us       0.000us      22.589ms         0.44%      22.589ms     201.691us           112  
+(EngineCore pid=1560781) void at::native::index_elementwise_kernel<128, 4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      20.633ms         0.40%      20.633ms       7.066us          2920  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_...         0.00%       0.000us         0.00%       0.000us       0.000us      20.365ms         0.40%      20.365ms     218.974us            93  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_128x128_ldg8_f2f_stages_...         0.00%       0.000us         0.00%       0.000us       0.000us      19.659ms         0.39%      19.659ms      93.615us           210  
+(EngineCore pid=1560781)                                           aten::nonzero         0.16%      49.192ms         0.37%     111.975ms      40.571us      19.645ms         0.39%      19.717ms       7.144us          2760  
+(EngineCore pid=1560781)                   _C_cache_ops::reshape_and_cache_flash         0.07%      22.276ms         0.16%      47.009ms      15.388us      19.625ms         0.39%      19.631ms       6.426us          3055  
+(EngineCore pid=1560781) void vllm::reshape_and_cache_flash_kernel<__nv_bfloa...         0.00%       0.000us         0.00%       0.000us       0.000us      19.625ms         0.39%      19.625ms       6.424us          3055  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fgx4notuxwe2hjm5lng6vja3hvyi...         0.00%       0.000us         0.00%       0.000us       0.000us      18.429ms         0.36%      18.429ms       7.129us          2585  
+(EngineCore pid=1560781) void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us      17.500ms         0.34%      17.500ms       4.581us          3820  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fxort7gtn3htqkk7cym5cw2ipam6...         0.00%       0.000us         0.00%       0.000us       0.000us      15.153ms         0.30%      15.153ms       5.862us          2585  
+(EngineCore pid=1560781) void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us      14.602ms         0.29%      14.602ms      20.712us           705  
+(EngineCore pid=1560781)                                   _triton_mrope_forward         0.00%       0.000us         0.00%       0.000us       0.000us      13.100ms         0.26%      13.100ms       4.288us          3055  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      11.876ms         0.23%      11.876ms       3.887us          3055  
+(EngineCore pid=1560781)                     merge_16x16_to_64x64_inverse_kernel         0.00%       0.000us         0.00%       0.000us       0.000us      10.970ms         0.22%      10.970ms      73.131us           150  
+(EngineCore pid=1560781)                                      chunk_fwd_kernel_o         0.00%       0.000us         0.00%       0.000us       0.000us      10.114ms         0.20%      10.114ms      67.425us           150  
+(EngineCore pid=1560781)                          Memcpy HtoD (Pinned -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us       9.724ms         0.19%       9.724ms       1.980us          4910  
+(EngineCore pid=1560781) void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       9.071ms         0.18%       9.071ms      19.507us           465  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fyqqsj4xnogj5onie3u2bvhxk7g5...         0.00%       0.000us         0.00%       0.000us       0.000us       8.743ms         0.17%       8.743ms       6.201us          1410  
+(EngineCore pid=1560781)          chunk_gated_delta_rule_fwd_kernel_h_blockdim64         0.00%       0.000us         0.00%       0.000us       0.000us       8.400ms         0.16%       8.400ms      55.999us           150  
+(EngineCore pid=1560781)                                               aten::sub         0.08%      24.515ms         0.14%      41.881ms      12.634us       8.339ms         0.16%       8.342ms       2.516us          3315  
+(EngineCore pid=1560781) void flash::flash_fwd_splitkv_kernel<Flash_fwd_kerne...         0.00%       0.000us         0.00%       0.000us       0.000us       8.065ms         0.16%       8.065ms      17.160us           470  
+(EngineCore pid=1560781)                                        cuLaunchKernelEx         0.69%     208.423ms         0.69%     209.405ms       7.240us       8.056ms         0.16%       8.068ms       0.279us         28925  
+(EngineCore pid=1560781) ## Call CompiledFxGraph f7336tjv2jn5gxc67nstg6mqb3a4...         0.00%       0.000us         0.00%       0.000us       0.000us       8.047ms         0.16%       8.047ms      34.985us           230  
+(EngineCore pid=1560781)                                      aten::index_select         0.04%      10.973ms         0.08%      24.037ms      20.457us       7.465ms         0.15%       7.534ms       6.412us          1175  
+(EngineCore pid=1560781) void at::native::(anonymous namespace)::indexSelectS...         0.00%       0.000us         0.00%       0.000us       0.000us       7.465ms         0.15%       7.465ms       8.027us           930  
+(EngineCore pid=1560781)                                               aten::cat         0.06%      18.794ms         0.11%      32.082ms      26.959us       7.318ms         0.14%       7.318ms       6.150us          1190  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fhnn4zxegnjljey556vzn4p5najg...         0.00%       0.000us         0.00%       0.000us       0.000us       7.140ms         0.14%       7.140ms       7.596us           940  
+(EngineCore pid=1560781)                            _compute_slot_mapping_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       6.304ms         0.12%       6.304ms       6.706us           940  
+(EngineCore pid=1560781) void at_cuda_detail::cub::DeviceSelectSweepKernel<at...         0.00%       0.000us         0.00%       0.000us       0.000us       6.292ms         0.12%       6.292ms       4.559us          1380  
+(EngineCore pid=1560781) void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us       6.163ms         0.12%       6.163ms       4.340us          1420  
+(EngineCore pid=1560781)                                         cudaEventRecord         0.05%      14.809ms         0.05%      14.809ms       1.365us       6.119ms         0.12%       6.119ms       0.564us         10848  
+(EngineCore pid=1560781) void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us       5.870ms         0.12%       5.870ms       8.447us           695  
+(EngineCore pid=1560781) void at_cuda_detail::cub::DeviceReduceSingleTileKern...         0.00%       0.000us         0.00%       0.000us       0.000us       5.831ms         0.11%       5.831ms       4.225us          1380  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fxlpg5aqn5irssjpmpsezabafyaa...         0.00%       0.000us         0.00%       0.000us       0.000us       5.191ms         0.10%       5.191ms       5.522us           940  
+(EngineCore pid=1560781) ## Call CompiledFxGraph fgz6ihqhfjtpk3xrgsb3a46d72c3...         0.00%       0.000us         0.00%       0.000us       0.000us       5.099ms         0.10%       5.099ms       5.424us           940  
+(EngineCore pid=1560781)                          Memcpy DtoH (Device -> Pinned)         0.00%       0.000us         0.00%       0.000us       0.000us       5.015ms         0.10%       5.015ms       2.405us          2085  
+(EngineCore pid=1560781) void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us       4.774ms         0.09%       4.774ms       3.410us          1400  
+(EngineCore pid=1560781)                        Memcpy HtoD (Pageable -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us       4.721ms         0.09%       4.721ms       2.009us          2350  
+(EngineCore pid=1560781) void at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       4.662ms         0.09%       4.662ms       4.960us           940  
+(EngineCore pid=1560781) ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_6...         0.00%       0.000us         0.00%       0.000us       0.000us       4.602ms         0.09%       4.602ms      22.449us           205  
+(EngineCore pid=1560781)                               _causal_conv1d_fwd_kernel         0.00%       0.000us         0.00%       0.000us       0.000us       4.567ms         0.09%       4.567ms      30.444us           150  
+(EngineCore pid=1560781) void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       4.544ms         0.09%       4.544ms       3.884us          1170  
+(EngineCore pid=1560781) void at_cuda_detail::cub::DeviceCompactInitKernel<at...         0.00%       0.000us         0.00%       0.000us       0.000us       4.303ms         0.08%       4.303ms       3.118us          1380  
+(EngineCore pid=1560781) void flash::flash_fwd_splitkv_combine_kernel<Flash_f...         0.00%       0.000us         0.00%       0.000us       0.000us       4.253ms         0.08%       4.253ms      14.035us           303  
+(EngineCore pid=1560781)                                  aten::_index_put_impl_         0.02%       6.548ms         0.08%      23.403ms      43.744us       3.989ms         0.08%       7.053ms      13.184us           535  
+(EngineCore pid=1560781) -------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+(EngineCore pid=1560781) Self CPU time total: 30.268s
+(EngineCore pid=1560781) Self CUDA time total: 5.097s
+(EngineCore pid=1560781) 
+(EngineCore pid=1560781) INFO 12-16 19:08:09 [core.py:1210] Shutdown initiated (timeout=0)
+(EngineCore pid=1560781) INFO 12-16 19:08:09 [core.py:1233] Shutdown complete
+(EngineCore pid=1560781) INFO 12-16 19:08:09 [wrapper.py:144] Shutting down profiler
