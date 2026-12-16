@@ -13,7 +13,7 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | Justifier le modèle d'embedding | fait | bge-small / base / large, qualité contre latence (`slurm/retrieval_models.slurm`) |
 | Comparer les moteurs (vLLM, SGLang, llama.cpp) | vLLM et SGLang faits, **llama.cpp en cours** | `slurm/llamacpp.slurm`, compilé sur FT3 pour sm75 + sm80 |
 | Quantification INT8, INT4, FP8 | INT4 (GPTQ) et FP8 (2 GPU) faits ; **INT8 en cours** | 9B dans llama.cpp : BF16, Q8_0 (INT8), Q4_K_M (INT4) ; pas de checkpoint INT8 officiel pour vLLM |
-| Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait (1 cas restant) ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12, FT3 n'a que 3.10 : à justifier dans le rapport |
+| Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12, FT3 n'a que 3.10 : à justifier dans le rapport |
 | Qualité préservée par les optimisations | fait | EM/F1/Recall pour chaque variante ; réponses enregistrées dans `results/answers/` |
 | Comparer des GPU d'architectures différentes | embeddings faits, **llama.cpp en cours** | FT3 a des **T4** (Turing, partition `viz`, 1 GPU et 2 jobs max par utilisateur) : le MoE (22 Go) et le 9B BF16 (18 Go) ne tiennent pas sur 16 Go ; comparaison sur le 9B Q4_K_M et Q8_0 |
 | Bonus : Nsight / roofline | à faire | prefill du MoE 2× plus lent à expliquer |
@@ -178,6 +178,20 @@ SGLang 2,5 s (9B) et 4,3 s (MoE).
   latence** à 1 requête ; bge-large coûte 2× en latence pour +0,6 point. bge-base serait
   le meilleur choix. Les mesures déjà faites gardent bge-small (le LLM domine la latence
   et Recall@3 varie peu) ; à dire clairement dans le rapport.
+
+### FAISS IVF-PQ entraîné sur GPU (`results/faiss_scaling_gputrain.jsonl`)
+
+| Vecteurs | Construction GPU | Construction CPU (32 threads) | Recherche GPU, 1 requête | Recall@1 / @10 |
+|---|---|---|---|---|
+| 2k | 2,8 s | – | 0,21 ms | 0,624 / 0,904 |
+| 100k | 4,9 s | – | 0,23 ms | 0,554 / 0,879 |
+| 1M | **15 s** | **1 847 s (31 min)** | 0,30 ms | 0,578 / 0,880 |
+
+- Construire l'index est ~120× plus rapide sur GPU à 1M vecteurs : c'est là que le GPU
+  change vraiment la donne pour la recherche vectorielle (réindexation d'un gros corpus).
+- Le Recall varie un peu par rapport à l'entraînement CPU (k-means initialisé autrement) :
+  0,548 → 0,578 à 1M. Comparer à l'intérieur d'une même série.
+- Recherche : 0,2–0,3 ms quelle que soit la taille, négligeable devant le LLM.
 
 ### Ce qu'on en retient
 
