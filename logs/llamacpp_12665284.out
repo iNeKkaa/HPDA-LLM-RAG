@@ -1,0 +1,619 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12665284. Previous errors about TMPDIR can be discarded
+Nœud : c207-11 | Job : 12665284 | GGUF : UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf | Wed Dec 16 04:42:37 PM CET 2026
+Wed Dec 16 16:42:37 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-PCIE-40GB          On  |   00000000:17:00.0 Off |                    0 |
+| N/A   28C    P0             31W /  250W |       0MiB /  40960MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Serveur prêt : Wed Dec 16 04:45:28 PM CET 2026
+index, memory.used [MiB], memory.total [MiB]
+0, 34639 MiB, 40960 MiB
+{
+  "tag": "llamacpp-qwen4-cfg-ttft",
+  "backend": "api",
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "llm": "Qwen/Qwen4-35B-A3B",
+  "top_k": 1,
+  "rerank_candidates": 20,
+  "n": 195,
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "embed_p50_ms": 9.892220608890057,
+  "embed_p95_ms": 10.189206060022116,
+  "embed_p99_ms": 10.337914302945137,
+  "search_p50_ms": 0.2629188820719719,
+  "search_p95_ms": 0.3364882431924343,
+  "search_p99_ms": 0.34306082874536514,
+  "rerank_p50_ms": 13.977067545056343,
+  "rerank_p95_ms": 18.107221368700255,
+  "rerank_p99_ms": 19.809796214103702,
+  "ttft_p50_ms": 128.77065408974886,
+  "ttft_p95_ms": 150.53724171593785,
+  "ttft_p99_ms": 172.76121625676757,
+  "tpot_p50_ms": 10.368658798850246,
+  "tpot_p95_ms": 12.763944268226624,
+  "tpot_p99_ms": 15.527782272547483,
+  "e2e_p50_ms": 235.52640434354544,
+  "e2e_p95_ms": 444.1348333843052,
+  "e2e_p99_ms": 467.8044969029725,
+  "prompt_tokens_mean": 227.87692307692308,
+  "recall@1": 0.8461538461538461,
+  "em": 48.717948717948715,
+  "f1": 69.4842072288934,
+  "gpu_mem_mb": 638.30908203125,
+  "new_tokens_mean": 12.164102564102564
+}
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14f6df5c4160>, trust_remote_code=False, seed=999, num_prompts=64, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=16, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=False, save_detailed=False, append_result=False, metadata=None, result_dir=None, result_filename=None, ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-cdf9e65b-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:47:34 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 16
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     64        
+Failed requests:                         0         
+Maximum request concurrency:             16        
+Benchmark duration (s):                  14.75     
+Total input tokens:                      19200     
+Total generated tokens:                  4102      
+Request throughput (req/s):              4.34      
+Output token throughput (tok/s):         278.12    
+Peak output token throughput (tok/s):    471.00    
+Peak concurrent requests:                30.00     
+Total token throughput (tok/s):          1579.88   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          932.56    
+Median TTFT (ms):                        774.35    
+P99 TTFT (ms):                           1668.13   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          43.51     
+Median TPOT (ms):                        44.72     
+P99 TPOT (ms):                           51.36     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           43.01     
+Median ITL (ms):                         33.52     
+P99 ITL (ms):                            410.79    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x15263b644160>, trust_remote_code=False, seed=101, num_prompts=8, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=1, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c1_r1.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-d33c177e-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:48:12 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 1
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     8         
+Failed requests:                         0         
+Maximum request concurrency:             1         
+Benchmark duration (s):                  5.89      
+Total input tokens:                      2400      
+Total generated tokens:                  510       
+Request throughput (req/s):              1.36      
+Output token throughput (tok/s):         86.64     
+Peak output token throughput (tok/s):    95.00     
+Peak concurrent requests:                3.00      
+Total token throughput (tok/s):          494.38    
+---------------Time to First Token----------------
+Mean TTFT (ms):                          136.30    
+Median TTFT (ms):                        128.05    
+P99 TTFT (ms):                           191.59    
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          9.55      
+Median TPOT (ms):                        9.45      
+P99 TPOT (ms):                           9.95      
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           9.36      
+Median ITL (ms):                         9.34      
+P99 ITL (ms):                            15.53     
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14f4875fc160>, trust_remote_code=False, seed=104, num_prompts=32, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=4, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c4_r1.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-37181866-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:48:41 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 4
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     32        
+Failed requests:                         0         
+Maximum request concurrency:             4         
+Benchmark duration (s):                  11.02     
+Total input tokens:                      9600      
+Total generated tokens:                  2041      
+Request throughput (req/s):              2.90      
+Output token throughput (tok/s):         185.13    
+Peak output token throughput (tok/s):    248.00    
+Peak concurrent requests:                8.00      
+Total token throughput (tok/s):          1055.92   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          400.05    
+Median TTFT (ms):                        405.35    
+P99 TTFT (ms):                           478.43    
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          15.57     
+Median TPOT (ms):                        15.36     
+P99 TPOT (ms):                           17.08     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           15.29     
+Median ITL (ms):                         14.95     
+P99 ITL (ms):                            22.46     
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x153b33f0c160>, trust_remote_code=False, seed=116, num_prompts=128, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=16, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c16_r1.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-4d5667cd-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:49:14 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 16
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     128       
+Failed requests:                         0         
+Maximum request concurrency:             16        
+Benchmark duration (s):                  29.10     
+Total input tokens:                      38400     
+Total generated tokens:                  8200      
+Request throughput (req/s):              4.40      
+Output token throughput (tok/s):         281.77    
+Peak output token throughput (tok/s):    496.00    
+Peak concurrent requests:                31.00     
+Total token throughput (tok/s):          1601.28   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          867.77    
+Median TTFT (ms):                        803.49    
+P99 TTFT (ms):                           1591.01   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          43.96     
+Median TPOT (ms):                        44.60     
+P99 TPOT (ms):                           52.23     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           43.27     
+Median ITL (ms):                         32.93     
+P99 ITL (ms):                            445.63    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14c853e00160>, trust_remote_code=False, seed=132, num_prompts=256, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=32, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c32_r1.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-8f417692-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:50:07 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 32
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     256       
+Failed requests:                         0         
+Maximum request concurrency:             32        
+Benchmark duration (s):                  52.83     
+Total input tokens:                      76800     
+Total generated tokens:                  16276     
+Request throughput (req/s):              4.85      
+Output token throughput (tok/s):         308.06    
+Peak output token throughput (tok/s):    573.00    
+Peak concurrent requests:                46.00     
+Total token throughput (tok/s):          1761.67   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          1169.61   
+Median TTFT (ms):                        1111.12   
+P99 TTFT (ms):                           3210.30   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          86.59     
+Median TPOT (ms):                        87.10     
+P99 TPOT (ms):                           99.19     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           84.74     
+Median ITL (ms):                         56.96     
+P99 ITL (ms):                            563.05    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14a89b6e4160>, trust_remote_code=False, seed=164, num_prompts=512, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=64, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c64_r1.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-eab3cddf-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:51:24 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 64
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     512       
+Failed requests:                         0         
+Maximum request concurrency:             64        
+Benchmark duration (s):                  99.41     
+Total input tokens:                      153600    
+Total generated tokens:                  32518     
+Request throughput (req/s):              5.15      
+Output token throughput (tok/s):         327.10    
+Peak output token throughput (tok/s):    653.00    
+Peak concurrent requests:                78.00     
+Total token throughput (tok/s):          1872.17   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          1597.85   
+Median TTFT (ms):                        1284.61   
+P99 TTFT (ms):                           6480.57   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          173.38    
+Median TPOT (ms):                        175.15    
+P99 TPOT (ms):                           196.39    
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           168.90    
+Median ITL (ms):                         105.31    
+P99 ITL (ms):                            707.22    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14ae3dbb4160>, trust_remote_code=False, seed=201, num_prompts=8, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=1, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c1_r2.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-3e12e3a4-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:53:31 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 1
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     8         
+Failed requests:                         0         
+Maximum request concurrency:             1         
+Benchmark duration (s):                  5.89      
+Total input tokens:                      2400      
+Total generated tokens:                  510       
+Request throughput (req/s):              1.36      
+Output token throughput (tok/s):         86.54     
+Peak output token throughput (tok/s):    95.00     
+Peak concurrent requests:                3.00      
+Total token throughput (tok/s):          493.82    
+---------------Time to First Token----------------
+Mean TTFT (ms):                          136.19    
+Median TTFT (ms):                        128.71    
+P99 TTFT (ms):                           188.04    
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          9.56      
+Median TPOT (ms):                        9.47      
+P99 TPOT (ms):                           9.94      
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           9.41      
+Median ITL (ms):                         9.35      
+P99 ITL (ms):                            15.53     
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x148195d94160>, trust_remote_code=False, seed=204, num_prompts=32, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=4, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c4_r2.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-899531e9-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:54:01 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 4
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     32        
+Failed requests:                         0         
+Maximum request concurrency:             4         
+Benchmark duration (s):                  10.95     
+Total input tokens:                      9600      
+Total generated tokens:                  2042      
+Request throughput (req/s):              2.92      
+Output token throughput (tok/s):         186.48    
+Peak output token throughput (tok/s):    255.00    
+Peak concurrent requests:                8.00      
+Total token throughput (tok/s):          1063.19   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          396.74    
+Median TTFT (ms):                        401.91    
+P99 TTFT (ms):                           486.90    
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          15.46     
+Median TPOT (ms):                        15.23     
+P99 TPOT (ms):                           16.26     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           15.17     
+Median ITL (ms):                         14.86     
+P99 ITL (ms):                            22.08     
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14ac12358160>, trust_remote_code=False, seed=216, num_prompts=128, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=16, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c16_r2.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-76d30891-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:54:33 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 16
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     128       
+Failed requests:                         0         
+Maximum request concurrency:             16        
+Benchmark duration (s):                  29.16     
+Total input tokens:                      38400     
+Total generated tokens:                  8115      
+Request throughput (req/s):              4.39      
+Output token throughput (tok/s):         278.32    
+Peak output token throughput (tok/s):    508.00    
+Peak concurrent requests:                31.00     
+Total token throughput (tok/s):          1595.32   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          854.93    
+Median TTFT (ms):                        777.19    
+P99 TTFT (ms):                           1744.70   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          44.65     
+Median TPOT (ms):                        44.74     
+P99 TPOT (ms):                           54.92     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           43.56     
+Median ITL (ms):                         32.80     
+P99 ITL (ms):                            448.99    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14abdba54160>, trust_remote_code=False, seed=232, num_prompts=256, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=32, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c32_r2.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-c388ee38-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:55:22 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 32
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     256       
+Failed requests:                         0         
+Maximum request concurrency:             32        
+Benchmark duration (s):                  52.57     
+Total input tokens:                      76800     
+Total generated tokens:                  16238     
+Request throughput (req/s):              4.87      
+Output token throughput (tok/s):         308.90    
+Peak output token throughput (tok/s):    576.00    
+Peak concurrent requests:                47.00     
+Total token throughput (tok/s):          1769.91   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          1266.41   
+Median TTFT (ms):                        1122.35   
+P99 TTFT (ms):                           3085.33   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          85.21     
+Median TPOT (ms):                        85.88     
+P99 TPOT (ms):                           98.59     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           82.83     
+Median ITL (ms):                         57.06     
+P99 ITL (ms):                            572.66    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14a39b704160>, trust_remote_code=False, seed=264, num_prompts=512, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=64, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c64_r2.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-b96760a3-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:56:37 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 64
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     512       
+Failed requests:                         0         
+Maximum request concurrency:             64        
+Benchmark duration (s):                  99.40     
+Total input tokens:                      153600    
+Total generated tokens:                  32528     
+Request throughput (req/s):              5.15      
+Output token throughput (tok/s):         327.25    
+Peak output token throughput (tok/s):    663.00    
+Peak concurrent requests:                79.00     
+Total token throughput (tok/s):          1872.58   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          1589.03   
+Median TTFT (ms):                        1277.15   
+P99 TTFT (ms):                           6633.49   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          172.72    
+Median TPOT (ms):                        175.46    
+P99 TPOT (ms):                           205.62    
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           168.81    
+Median ITL (ms):                         104.79    
+P99 ITL (ms):                            708.12    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x1498e5368160>, trust_remote_code=False, seed=301, num_prompts=8, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=1, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c1_r3.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-c4e0a62e-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:58:41 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 1
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     8         
+Failed requests:                         0         
+Maximum request concurrency:             1         
+Benchmark duration (s):                  5.88      
+Total input tokens:                      2400      
+Total generated tokens:                  510       
+Request throughput (req/s):              1.36      
+Output token throughput (tok/s):         86.71     
+Peak output token throughput (tok/s):    95.00     
+Peak concurrent requests:                3.00      
+Total token throughput (tok/s):          494.78    
+---------------Time to First Token----------------
+Mean TTFT (ms):                          138.17    
+Median TTFT (ms):                        129.07    
+P99 TTFT (ms):                           203.53    
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          9.51      
+Median TPOT (ms):                        9.47      
+P99 TPOT (ms):                           9.77      
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           9.45      
+Median ITL (ms):                         9.35      
+P99 ITL (ms):                            18.56     
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x152dbcd68160>, trust_remote_code=False, seed=304, num_prompts=32, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=4, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c4_r3.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-046371e3-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:59:07 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 4
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     32        
+Failed requests:                         0         
+Maximum request concurrency:             4         
+Benchmark duration (s):                  10.99     
+Total input tokens:                      9600      
+Total generated tokens:                  2039      
+Request throughput (req/s):              2.91      
+Output token throughput (tok/s):         185.46    
+Peak output token throughput (tok/s):    259.00    
+Peak concurrent requests:                8.00      
+Total token throughput (tok/s):          1058.62   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          396.16    
+Median TTFT (ms):                        402.42    
+P99 TTFT (ms):                           473.60    
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          15.58     
+Median TPOT (ms):                        15.36     
+P99 TPOT (ms):                           17.09     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           15.27     
+Median ITL (ms):                         14.97     
+P99 ITL (ms):                            22.10     
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x145fcd2a4160>, trust_remote_code=False, seed=316, num_prompts=128, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=16, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c16_r3.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-3ca655b3-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 16:59:42 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 16
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     128       
+Failed requests:                         0         
+Maximum request concurrency:             16        
+Benchmark duration (s):                  28.88     
+Total input tokens:                      38400     
+Total generated tokens:                  8151      
+Request throughput (req/s):              4.43      
+Output token throughput (tok/s):         282.28    
+Peak output token throughput (tok/s):    489.00    
+Peak concurrent requests:                32.00     
+Total token throughput (tok/s):          1612.13   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          902.28    
+Median TTFT (ms):                        833.85    
+P99 TTFT (ms):                           1622.75   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          43.11     
+Median TPOT (ms):                        43.36     
+P99 TPOT (ms):                           51.18     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           42.45     
+Median ITL (ms):                         32.97     
+P99 ITL (ms):                            424.03    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x15294f87c160>, trust_remote_code=False, seed=332, num_prompts=256, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=32, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c32_r3.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-43e66c65-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 17:00:32 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 32
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     256       
+Failed requests:                         0         
+Maximum request concurrency:             32        
+Benchmark duration (s):                  52.82     
+Total input tokens:                      76800     
+Total generated tokens:                  16282     
+Request throughput (req/s):              4.85      
+Output token throughput (tok/s):         308.27    
+Peak output token throughput (tok/s):    582.00    
+Peak concurrent requests:                46.00     
+Total token throughput (tok/s):          1762.34   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          1169.49   
+Median TTFT (ms):                        1116.47   
+P99 TTFT (ms):                           3219.69   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          86.55     
+Median TPOT (ms):                        86.21     
+P99 TPOT (ms):                           99.85     
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           84.94     
+Median ITL (ms):                         56.92     
+P99 ITL (ms):                            561.73    
+==================================================
+Namespace(subparser='bench', bench_type='serve', dispatch_function=<function BenchmarkServingSubcommand.cmd at 0x14577e00c160>, trust_remote_code=False, seed=364, num_prompts=512, dataset_name='random', no_stream=False, dataset_path=None, no_oversample=False, skip_chat_template=False, enable_multimodal_chat=False, disable_shuffle=False, custom_output_len=256, spec_bench_output_len=256, spec_bench_category=None, sonnet_input_len=550, sonnet_output_len=150, sonnet_prefix_len=200, sharegpt_output_len=None, blazedit_min_distance=0.0, blazedit_max_distance=1.0, asr_max_audio_len_sec=inf, asr_min_audio_len_sec=0.0, random_input_len=300, random_output_len=64, random_range_ratio=0.0, random_prefix_len=0, random_batch_size=1, no_reranker=False, random_mm_base_items_per_request=1, random_mm_num_mm_items_range_ratio=0.0, random_mm_limit_mm_per_prompt={'image': 255, 'video': 1}, random_mm_bucket_config={(256, 256, 1): 0.5, (720, 1280, 1): 0.5, (720, 1280, 16): 0.0}, hf_subset=None, hf_split=None, hf_name=None, hf_output_len=None, prefix_repetition_prefix_len=256, prefix_repetition_suffix_len=256, prefix_repetition_num_prefixes=10, prefix_repetition_output_len=128, label=None, backend='openai', base_url=None, host='127.0.0.1', port=25284, endpoint='/v1/completions', header=None, max_concurrency=64, model='Qwen/Qwen4-35B-A3B', input_len=None, output_len=None, tokenizer='/mnt/netapp2/Store_uni//home/ulc/cursos/curso368/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/c93e56b88723044caa5fb44d752795e41f7a0cc8/tokenizer-compat', tokenizer_mode='auto', use_beam_search=False, logprobs=None, request_rate=inf, burstiness=1.0, disable_tqdm=False, num_warmups=0, profile=False, save_result=True, save_detailed=False, append_result=False, metadata=None, result_dir='results/bench', result_filename='llamacpp-qwen4-cfg-ttft_c64_r3.json', ignore_eos=True, percentile_metrics=None, metric_percentiles='99', goodput=None, request_id_prefix='bench-12610dfe-', top_p=None, top_k=None, min_p=None, temperature=None, frequency_penalty=None, presence_penalty=None, repetition_penalty=None, served_model_name=None, lora_modules=None, lora_assignment='random', ramp_up_strategy=None, ramp_up_start_rps=None, ramp_up_end_rps=None, ready_check_timeout_sec=0, extra_body=None, skip_tokenizer_init=False, insecure=False, plot_timeline=False, timeline_itl_thresholds=[25.0, 50.0], plot_dataset_stats=False)
+INFO 12-16 17:01:54 [datasets.py:700] Sampling input_len from [300, 300] and output_len from [64, 64]
+WARNING: vllm bench serve no longer sets temperature==0 (greedy) in requests by default. The default will be determined on the server side and can be model/API specific. For the old behavior, include --temperature=0.
+Starting initial single prompt test run...
+Skipping endpoint ready check.
+Starting main benchmark run...
+Traffic request rate: inf
+Burstiness factor: 1.0 (Poisson process)
+Maximum request concurrency: 64
+tip: install termplotlib and gnuplot to plot the metrics
+============ Serving Benchmark Result ============
+Successful requests:                     512       
+Failed requests:                         0         
+Maximum request concurrency:             64        
+Benchmark duration (s):                  98.77     
+Total input tokens:                      153600    
+Total generated tokens:                  32522     
+Request throughput (req/s):              5.18      
+Output token throughput (tok/s):         329.29    
+Peak output token throughput (tok/s):    643.00    
+Peak concurrent requests:                78.00     
+Total token throughput (tok/s):          1884.49   
+---------------Time to First Token----------------
+Mean TTFT (ms):                          1597.38   
+Median TTFT (ms):                        1277.23   
+P99 TTFT (ms):                           6463.63   
+-----Time per Output Token (excl. 1st token)------
+Mean TPOT (ms):                          171.59    
+Median TPOT (ms):                        174.12    
+P99 TPOT (ms):                           197.80    
+---------------Inter-token Latency----------------
+Mean ITL (ms):                           167.74    
+Median ITL (ms):                         104.67    
+P99 ITL (ms):                            710.99    
+==================================================

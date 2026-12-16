@@ -77,6 +77,42 @@ Configs proposées (règle de `rag.configs`, ajustée par le bruit de mesure et 
   162 ms, 7,7 ms, 221 ms ; dans le bruit de la meilleure (`...-np1`, 216 ms), et capable de
   servir plusieurs utilisateurs.
 
+**Test de charge des 3 configs** (`./slurm/run_qwen4_configs.sh 4`, jobs 12665284-86 ;
+`results/bench/llamacpp-qwen4-cfg-*`). Médiane de 3 runs par palier. Prompts du test :
+300 tokens pour les configs avec reranker (1 passage), 700 sinon. Nouvelle mesure du
+pipeline au passage : 153 / 272 / 161 ms de TTFT perçu (contre 152 / 265 / 162) :
+reproductible à ~7 ms près.
+
+| Utilisateurs | Référence (700 tokens) | pro-TTFT : reranker + lot 1024 (300) | pro-TPOT : MTP 3 (700) | mid : reranker + MTP 2 (300) |
+|---|---|---|---|---|
+| 1 | 73 tok/s · TPOT 9,6 · TTFT 257 | 87 · 9,5 · **129** | 77 · **8,5** · 267 | 88 · 9,3 · 138 |
+| 4 | 133 · 16,0 · 927 | **185** · 15,4 · 402 | 99 · 31,0 · 409 | 143 · 23,0 · 236 |
+| 16 | 172 · 67,9 · 1 570 | **282** · **44,6** · 803 | 116 · 116 · 969 | 161 · 88 · 468 |
+| 32 | 180 · 149 · 1 822 | **308** · 86 · 1 116 | 111 · 250 · 1 863 | 150 · 191 · 884 |
+| 64 | 188 · 310 · 2 001 | **327** · 175 · 1 277 | 96 · 566 · 3 937 | 131 · 450 · 1 788 |
+
+(débit en tokens générés par seconde · TPOT p50 en ms · TTFT p50 en ms)
+
+- **Le MTP s'effondre sous charge** : avec MTP 3, le débit *baisse* quand on ajoute des
+  utilisateurs (116 → 96 tok/s de 16 à 64) et le TPOT explose (566 ms à 64). Avec plusieurs
+  requêtes, le GPU est déjà occupé : les tokens devinés puis refusés sont du calcul perdu,
+  et llama.cpp vérifie les brouillons requête par requête. Même tendance que sur Qwen3.5
+  (lot B2), en bien plus marqué. Limite : les prompts du test sont aléatoires, le MTP y
+  devine moins bien que sur de vraies réponses RAG ; son coût est surestimé, mais l'écart
+  est trop grand pour changer la conclusion.
+- **pro-TTFT est la meilleure config dès 4 utilisateurs** : débit +74 % face à la
+  référence à 64 utilisateurs (327 contre 188 tok/s), TTFT divisé par 1,6 à 2,3. Une partie
+  du gain vient des prompts plus courts (le reranker n'envoie qu'un passage) : c'est bien
+  l'effet attendu du reranker sous charge, mais le test ne sépare pas ce gain de celui du
+  lot de prefill 1024.
+- **Besoin du projet** (TTFT p95 < 1 s, TPOT p95 < 50 ms) : Qwen4 sur llama.cpp le tient
+  jusqu'à **~4 utilisateurs** avec pro-TTFT (TTFT p99 478 ms, TPOT 15 ms), pas à 16
+  (TTFT p99 1,6 s). La référence ne le tient qu'à 1 utilisateur. Pour comparaison,
+  Qwen3.5 sur vLLM tient le TPOT jusqu'à 32 utilisateurs.
+- Conclusion : **à 1 utilisateur, mid (reranker + MTP) est la meilleure ; dès qu'il y a
+  plusieurs utilisateurs, pro-TTFT (reranker, sans MTP)**. Le MTP est un réglage
+  « mono-utilisateur ».
+
 ### Biais à corriger : 7B BF16 contre MoE INT4
 
 L'avance du MoE en TPOT (6,9 contre 12,6 ms) mélange deux effets : moins de paramètres
