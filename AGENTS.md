@@ -82,3 +82,6 @@ Un job = le serveur en arrière-plan + attente de `/health` + le client sur `loc
   sous-dossier (`results/bench/first_run_no_warmup/`, `results/bench/same_seed/`).
 - Code simple et commenté, pas de sur-ingénierie (demande du groupe).
 - Commits au nom de leur auteur, sans ligne de co-auteur d'outil.
+- Plusieurs personnes poussent sur `main` : `git pull --rebase` avant de commencer et avant
+  de pousser. Tout en français (docs, commentaires, messages de commit) ; le prompt envoyé
+  au LLM reste en anglais (évaluation SQuAD en anglais).
