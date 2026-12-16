@@ -1,9 +1,9 @@
-"""Print a summary of the raw results (pipeline at 1 user + load tests).
+"""Affiche un résumé des résultats bruts (pipeline à 1 utilisateur + tests de charge).
 
     python -m rag.summarize
 
-Load tests: median over the repeated runs of each concurrency level
-(files results/bench/<tag>_c<users>_r<run>.json written by `vllm bench serve`).
+Tests de charge : médiane sur les exécutions répétées de chaque niveau de concurrence
+(fichiers results/bench/<tag>_c<users>_r<run>.json écrits par `vllm bench serve`).
 """
 import glob
 import json
@@ -22,7 +22,7 @@ def pipeline_rows(path="results/pipeline.jsonl"):
 
 
 def bench_rows(pattern="results/bench/*_c*_r*.json"):
-    # runs[tag][users] = list of result dicts (one per repetition)
+    # runs[tag][users] = liste de dicts de résultats (un par répétition)
     runs = defaultdict(lambda: defaultdict(list))
     for f in glob.glob(pattern):
         m = re.match(r"(.+)_c(\d+)_r\d+\.json", os.path.basename(f))

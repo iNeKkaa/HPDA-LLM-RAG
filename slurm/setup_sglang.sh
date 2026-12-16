@@ -1,8 +1,8 @@
 #!/bin/bash
-# Separate environment for the SGLang server: it pins its own torch and
-# transformers versions, which conflict with vLLM's.
-# SGLang 0.5.10 is the last release built on torch 2.9.1 / CUDA 12.8
-# (FT3 driver 570 does not run CUDA 13 builds).
+# Environnement séparé pour le serveur SGLang : il fixe ses propres versions de torch
+# et de transformers, qui entrent en conflit avec celles de vLLM.
+# SGLang 0.5.10 est la dernière version compilée pour torch 2.9.1 / CUDA 12.8
+# (le pilote 570 de FT3 ne fait pas tourner les builds CUDA 13).
 set -e
 module purge
 module load python/3.10.8

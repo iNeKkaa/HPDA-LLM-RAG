@@ -1,9 +1,9 @@
-"""Benchmark of the retrieval part only: quality and latency.
+"""Benchmark de la partie recherche seule : qualité et latence.
 
-Queries are sent one by one (batch 1), as in the interactive scenario, then
-all at once (batch search) to see the throughput side.
+Les requêtes sont envoyées une par une (batch 1), comme dans le scénario
+interactif, puis toutes ensemble (recherche par batch) pour voir le débit.
 
-Examples:
+Exemples :
   python -m rag.eval_retrieval --index flat --gpu-index
   python -m rag.eval_retrieval --index ivfpq --gpu-index --n-random 1000000
 """
@@ -25,11 +25,11 @@ def main():
     p.add_argument("--embed", default="BAAI/bge-small-en-v1.5")
     p.add_argument("--index", default="flat", choices=["flat", "ivfpq"])
     p.add_argument("--gpu-index", action="store_true")
-    p.add_argument("--fp32", action="store_true", help="embedding model in FP32")
+    p.add_argument("--fp32", action="store_true", help="modèle d'embedding en FP32")
     p.add_argument("--n-questions", type=int, default=1000)
     p.add_argument("--n-distractors", type=int, default=0)
     p.add_argument("--n-random", type=int, default=0,
-                   help="random vectors added to the index (size scaling study)")
+                   help="vecteurs aléatoires ajoutés à l'index (étude du passage à l'échelle en taille)")
     p.add_argument("--out", default="results/retrieval.jsonl")
     args = p.parse_args()
 
@@ -59,9 +59,9 @@ def main():
             hits[k].append(recall_at_k(ids, q["gold_pid"], k))
         rr.append(reciprocal_rank(ids, q["gold_pid"]))
 
-    # Batch search: all questions in one call (throughput rather than latency)
+    # Recherche par batch : toutes les questions en un appel (débit plutôt que latence)
     all_emb = retriever.embed([q["question"] for q in queries], is_query=True)
-    retriever.search(all_emb[:10], k=10)  # warm-up
+    retriever.search(all_emb[:10], k=10)  # échauffement
     t = time.perf_counter()
     retriever.search(all_emb, k=10)
     batch_search_s = time.perf_counter() - t
@@ -81,11 +81,11 @@ def main():
         "search_p50_ms": ms(search_times, 50), "search_p95_ms": ms(search_times, 95),
         "batch_search_qps": len(queries) / batch_search_s,
         "gpu_mem_mb": torch.cuda.max_memory_allocated() / 2**20,
-        # CPU threads FAISS may use (CPU results depend on it)
+        # threads CPU utilisables par FAISS (les résultats CPU en dépendent)
         "faiss_threads": faiss.omp_get_max_threads(),
     }
     print(json.dumps(result, indent=2))
-    with open(args.out, "a") as f:  # one JSON line per run
+    with open(args.out, "a") as f:  # une ligne JSON par exécution
         f.write(json.dumps(result) + "\n")
 
 

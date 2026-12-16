@@ -1,16 +1,16 @@
-"""End-to-end RAG benchmark (batch 1) with the latency of each stage:
+"""Benchmark RAG de bout en bout (batch 1) avec la latence de chaque étape :
 
-  question -> embedding -> vector search -> prefill (TTFT) -> decode (TPOT)
+  question -> embedding -> recherche vectorielle -> prefill (TTFT) -> decode (TPOT)
 
-Also measures quality, to check later that optimisations do not degrade it:
-  - recall@k: was the gold passage given to the LLM?
-  - EM / F1:  is the generated answer correct?
+Mesure aussi la qualité, pour vérifier ensuite que les optimisations ne la dégradent pas :
+  - recall@k : le passage de référence a-t-il été donné au LLM ?
+  - EM / F1 :  la réponse générée est-elle correcte ?
 
-Two backends for the LLM:
-  hf   plain Hugging Face transformers in this process (naive baseline)
-  api  an OpenAI-compatible server already running (vLLM, SGLang, llama.cpp)
+Deux backends pour le LLM :
+  hf   Hugging Face transformers seul dans ce processus (référence naïve)
+  api  un serveur compatible OpenAI déjà lancé (vLLM, SGLang, llama.cpp)
 
-Examples:
+Exemples :
   python -m rag.pipeline --backend hf --llm Qwen/Qwen2.5-7B-Instruct --tag hf-7b-bf16
   python -m rag.pipeline --backend api --llm Qwen/Qwen3.5-35B-A3B-GPTQ-Int4 --tag vllm-moe-int4
 """
@@ -35,11 +35,11 @@ def main():
     p.add_argument("--llm", default="Qwen/Qwen2.5-7B-Instruct")
     p.add_argument("--api-url", default="http://localhost:8000/v1")
     p.add_argument("--gpu-index", action="store_true")
-    p.add_argument("--top-k", type=int, default=3, help="passages given to the LLM")
+    p.add_argument("--top-k", type=int, default=3, help="passages donnés au LLM")
     p.add_argument("--n-questions", type=int, default=200)
     p.add_argument("--max-new-tokens", type=int, default=32)
-    p.add_argument("--warmup", type=int, default=5, help="first requests not measured")
-    p.add_argument("--tag", default="hf-bf16", help="name of the variant in the results")
+    p.add_argument("--warmup", type=int, default=5, help="premières requêtes non mesurées")
+    p.add_argument("--tag", default="hf-bf16", help="nom de la variante dans les résultats")
     p.add_argument("--out", default="results/pipeline.jsonl")
     args = p.parse_args()
 
@@ -55,19 +55,19 @@ def main():
 
     rows = []
     for i, q in enumerate(queries):
-        # 1. Embedding of the question
+        # 1. Embedding de la question
         torch.cuda.synchronize()
         t = time.perf_counter()
         emb = retriever.embed([q["question"]], is_query=True)
         torch.cuda.synchronize()
         embed_s = time.perf_counter() - t
 
-        # 2. Vector search
+        # 2. Recherche vectorielle
         t = time.perf_counter()
         ids = retriever.search(emb, k=args.top_k)[0].tolist()
         search_s = time.perf_counter() - t
 
-        # 3. + 4. Prefill and decode (timed inside the generator)
+        # 3. + 4. Prefill et decode (chronométrés dans le générateur)
         contexts = [passages[j] for j in ids]
         if args.backend == "hf":
             gen = generator.generate(generator.build_prompt(q["question"], contexts),
@@ -76,7 +76,7 @@ def main():
             gen = generator.generate(build_messages(q["question"], contexts),
                                      args.max_new_tokens)
 
-        # The first requests include CUDA init / kernel selection: skip them
+        # Les premières requêtes incluent l'init CUDA / le choix des kernels : on les ignore
         if i < args.warmup:
             continue
 
@@ -90,7 +90,7 @@ def main():
             "hit": recall_at_k(ids, q["gold_pid"], args.top_k),
             "em": exact_match(gen["text"], q["answers"]),
             "f1": f1(gen["text"], q["answers"]),
-            # kept to inspect the answers (not used in the summary)
+            # conservés pour inspecter les réponses (non utilisés dans le résumé)
             "question": q["question"], "answer": gen["text"], "gold": q["answers"],
             "new_tokens": gen["new_tokens"],
         })
@@ -98,7 +98,7 @@ def main():
     result = {"tag": args.tag, "backend": args.backend, "embed_model": args.embed, "llm": args.llm,
               "top_k": args.top_k, "n": len(rows), "gpu": torch.cuda.get_device_name(0)}
 
-    # Latency distribution in ms (p50 / p95 / p99, not only the mean)
+    # Distribution des latences en ms (p50 / p95 / p99, pas seulement la moyenne)
     for key in ["embed_s", "search_s", "ttft_s", "tpot_s", "e2e_s"]:
         values = [r[key] for r in rows]
         name = key[:-2]
@@ -109,20 +109,20 @@ def main():
     result[f"recall@{args.top_k}"] = float(np.mean([r["hit"] for r in rows]))
     result["em"] = 100 * float(np.mean([r["em"] for r in rows]))
     result["f1"] = 100 * float(np.mean([r["f1"] for r in rows]))
-    # Memory of this process only (embedding model + FAISS, + LLM for hf backend).
-    # With the api backend the server memory is read with nvidia-smi in the job.
+    # Mémoire de ce processus seulement (modèle d'embedding + FAISS, + LLM pour le backend hf).
+    # Avec le backend api, la mémoire du serveur est relevée avec nvidia-smi dans le job.
     result["gpu_mem_mb"] = torch.cuda.max_memory_allocated() / 2**20
 
     result["new_tokens_mean"] = float(np.mean([r["new_tokens"] for r in rows]))
 
-    # Every answer of the run, to check what the model really writes
+    # Toutes les réponses de l'exécution, pour vérifier ce que le modèle écrit vraiment
     os.makedirs("results/answers", exist_ok=True)
     with open(f"results/answers/{args.tag}.jsonl", "w") as f:
         for r in rows:
             f.write(json.dumps({k: r[k] for k in ("question", "answer", "gold", "em", "f1")}) + "\n")
 
     print(json.dumps(result, indent=2))
-    with open(args.out, "a") as f:  # one JSON line per run
+    with open(args.out, "a") as f:  # une ligne JSON par exécution
         f.write(json.dumps(result) + "\n")
 
 

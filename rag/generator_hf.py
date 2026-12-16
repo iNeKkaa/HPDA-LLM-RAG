@@ -1,10 +1,10 @@
-"""Baseline LLM generator with plain Hugging Face transformers (batch 1).
+"""Générateur LLM de référence avec Hugging Face transformers seul (batch 1).
 
-We do not use model.generate() because we want to time the two phases
-separately (see the "Calcul ou mémoire ?" slide of the course):
-  - prefill: the whole prompt in one forward pass, compute-bound  -> TTFT
-  - decode:  one token per forward pass, memory-bandwidth-bound   -> TPOT
-So we write the greedy loop ourselves, reusing the KV cache.
+On n'utilise pas model.generate() car on veut chronométrer les deux phases
+séparément (voir la diapo « Calcul ou mémoire ? » du cours) :
+  - prefill : tout le prompt en une passe avant, limité par le calcul         -> TTFT
+  - decode :  un token par passe avant, limité par la bande passante mémoire  -> TPOT
+On écrit donc nous-mêmes la boucle gloutonne, en réutilisant le KV cache.
 """
 import time
 
@@ -21,32 +21,32 @@ class HFGenerator:
             model_name, torch_dtype=dtype, device_map="cuda")
         self.model.eval()
 
-        # Instruct models can have several end-of-sequence tokens
+        # Les modèles Instruct peuvent avoir plusieurs tokens de fin de séquence
         eos = self.model.generation_config.eos_token_id
         self.eos_ids = set(eos if isinstance(eos, list) else [eos])
 
     def build_prompt(self, question, contexts):
-        """Apply the model chat template to the shared prompt."""
+        """Applique le chat template du modèle au prompt commun."""
         return self.tok.apply_chat_template(
             build_messages(question, contexts), tokenize=False,
-            add_generation_prompt=True, enable_thinking=False)  # ignored by Qwen2.5
+            add_generation_prompt=True, enable_thinking=False)  # ignoré par Qwen2.5
 
     @torch.inference_mode()
     def generate(self, prompt, max_new_tokens=32):
         input_ids = self.tok(prompt, return_tensors="pt").input_ids.to("cuda")
 
-        # GPU calls are asynchronous: synchronize before reading the clock,
-        # otherwise we only measure the kernel launches.
+        # Les appels GPU sont asynchrones : synchroniser avant de lire l'horloge,
+        # sinon on ne mesure que les lancements de kernels.
         torch.cuda.synchronize()
         t0 = time.perf_counter()
 
-        # --- Prefill: process the whole prompt, get the first token ---
+        # --- Prefill : traite tout le prompt, obtient le premier token ---
         out = self.model(input_ids=input_ids, use_cache=True)
         next_token = out.logits[:, -1].argmax(dim=-1, keepdim=True)
         torch.cuda.synchronize()
         ttft = time.perf_counter() - t0
 
-        # --- Decode: one token at a time, reusing the KV cache ---
+        # --- Decode : un token à la fois, en réutilisant le KV cache ---
         tokens = [next_token]
         t1 = time.perf_counter()
         while len(tokens) < max_new_tokens and next_token.item() not in self.eos_ids:
@@ -63,7 +63,7 @@ class HFGenerator:
             "prompt_tokens": input_ids.shape[1],
             "new_tokens": len(tokens),
             "ttft_s": ttft,
-            # first token is counted in TTFT, so TPOT is over the remaining ones
+            # le premier token est compté dans le TTFT, donc le TPOT porte sur les suivants
             "tpot_s": decode_time / max(len(tokens) - 1, 1),
             "decode_s": decode_time,
         }

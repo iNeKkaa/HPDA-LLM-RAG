@@ -1,14 +1,14 @@
 #!/bin/bash
-# Serve one model with vLLM on the allocated GPU(s), then run on it:
-#   1. the RAG pipeline (batch 1): per-stage latency + quality
-#   2. vllm bench serve: throughput / latency vs number of concurrent users
+# Sert un modèle avec vLLM sur le(s) GPU alloué(s), puis lance dessus :
+#   1. le pipeline RAG (batch 1) : latence par étape + qualité
+#   2. vllm bench serve : débit / latence selon le nombre d'utilisateurs simultanés
 #
-# Usage (variables choose the variant):
+# Utilisation (les variables choisissent la variante) :
 #   sbatch --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-GPTQ-Int4,TAG=vllm-moe-int4 slurm/vllm.slurm
 #   sbatch --gres=gpu:a100:2 --cpus-per-task=64 --export=ALL,MODEL=Qwen/Qwen3.5-35B-A3B-FP8,TP=2,TAG=vllm-moe-fp8-tp2 slurm/vllm.slurm
 #SBATCH --job-name=rag_vllm
 #SBATCH --gres=gpu:a100:1
-#SBATCH --cpus-per-task=32  # FT3 rule: 32 CPUs per GPU
+#SBATCH --cpus-per-task=32  # règle FT3 : 32 CPU par GPU
 #SBATCH --mem=64G
 #SBATCH --time=00:45:00
 #SBATCH --output=logs/vllm_%j.out
@@ -17,11 +17,11 @@
 MODEL=${MODEL:-Qwen/Qwen3.5-35B-A3B-GPTQ-Int4}
 TP=${TP:-1}
 TAG=${TAG:-vllm}
-# Optional: memory share for vLLM and extra server flags, e.g. for the 27B:
-#   GPU_UTIL=0.90 EXTRA_ARGS="--language-model-only" (text only, no vision encoder)
+# Optionnel : part de mémoire pour vLLM et options serveur supplémentaires, p. ex. pour le 27B :
+#   GPU_UTIL=0.90 EXTRA_ARGS="--language-model-only" (texte seul, sans encodeur de vision)
 GPU_UTIL=${GPU_UTIL:-0.85}
 EXTRA_ARGS=${EXTRA_ARGS:-}
-# PIPELINE_ONLY=1: RAG pipeline only, no load test (e.g. to save the answers again)
+# PIPELINE_ONLY=1 : pipeline RAG seul, sans test de charge (p. ex. pour ressauvegarder les réponses)
 PIPELINE_ONLY=${PIPELINE_ONLY:-0}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
@@ -29,57 +29,57 @@ module purge
 module load python/3.10.8
 source "$STORE/rag_venv/bin/activate"
 export HF_HOME="$STORE/hf_cache"
-# Compilation caches in $STORE: by default torch puts them in the job's TMPDIR
-# (/scratch/<jobid>), which the next job cannot access, so the reused vLLM
-# cache crashes. $STORE also avoids the small HOME quota.
+# Caches de compilation dans $STORE : par défaut torch les met dans le TMPDIR du job
+# (/scratch/<jobid>), inaccessible au job suivant, donc le cache vLLM réutilisé
+# plante. $STORE évite aussi le petit quota du HOME.
 export VLLM_CACHE_ROOT="$STORE/vllm_cache"
 export TORCHINDUCTOR_CACHE_DIR="$STORE/torchinductor_cache"
 export TRITON_CACHE_DIR="$STORE/triton_cache"
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p results/bench
 
-echo "Node: $(hostname) | Job: $SLURM_JOB_ID | Model: $MODEL | TP: $TP | $(date)"
+echo "Nœud : $(hostname) | Job : $SLURM_JOB_ID | Modèle : $MODEL | TP : $TP | $(date)"
 nvidia-smi
 
-# The LLM server shares the GPU with the embedding model and the FAISS index:
-# leave ~15% of the memory for them.
+# Le serveur LLM partage le GPU avec le modèle d'embedding et l'index FAISS :
+# leur laisser ~15 % de la mémoire.
 vllm serve "$MODEL" --port "$PORT" \
     --tensor-parallel-size "$TP" \
     --gpu-memory-utilization "$GPU_UTIL" \
     --max-model-len 8192 $EXTRA_ARGS &
 SERVER_PID=$!
-# Stop the server whatever happens (end of script, client crash, scancel)
+# Arrêter le serveur quoi qu'il arrive (fin du script, plantage du client, scancel)
 trap 'kill $SERVER_PID 2>/dev/null' EXIT
 
-# Wait until the server answers (model loading can take a few minutes)
+# Attendre que le serveur réponde (le chargement du modèle peut prendre quelques minutes)
 until curl -s "localhost:$PORT/health" > /dev/null; do
-    if ! kill -0 $SERVER_PID 2>/dev/null; then echo "vLLM server died"; exit 1; fi
+    if ! kill -0 $SERVER_PID 2>/dev/null; then echo "Le serveur vLLM est mort"; exit 1; fi
     sleep 10
 done
-echo "Server ready: $(date)"
+echo "Serveur prêt : $(date)"
 nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv
 
-# 1. RAG pipeline, one request at a time
+# 1. Pipeline RAG, une requête à la fois
 python -m rag.pipeline --backend api --llm "$MODEL" \
     --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 --tag "$TAG"
 
-# 2. Load test. Input/output lengths match the RAG prompts (~3 passages + question,
-#    about 700 tokens, short answers); ignore-eos keeps the output length fixed.
-# Do not run the load test against a dead server (it would save empty results)
-if ! kill -0 $SERVER_PID 2>/dev/null; then echo "vLLM server died during the RAG run"; exit 1; fi
+# 2. Test de charge. Les longueurs d'entrée/sortie correspondent aux prompts RAG (~3 passages
+#    + question, environ 700 tokens, réponses courtes) ; ignore-eos fixe la longueur de sortie.
+# Ne pas lancer le test de charge sur un serveur mort (il sauvegarderait des résultats vides)
+if ! kill -0 $SERVER_PID 2>/dev/null; then echo "Le serveur vLLM est mort pendant l'exécution RAG"; exit 1; fi
 
 if [ "$PIPELINE_ONLY" = 1 ]; then exit 0; fi
 
 BENCH="vllm bench serve --model $MODEL --port $PORT --dataset-name random
        --random-input-len 700 --random-output-len 64 --ignore-eos"
 
-# Warm-up, not saved: the first loaded requests trigger lazy initialisations
+# Échauffement, non sauvegardé : les premières requêtes sous charge déclenchent des initialisations paresseuses
 $BENCH --num-prompts 64 --max-concurrency 16 --seed 999
 
-# Each run uses its own seed: with the same seed every run sends the same
-# random prompts, which vLLM's prefix cache has already seen (TTFT too low).
+# Chaque exécution a sa propre graine : avec la même graine, chaque exécution envoie les
+# mêmes prompts aléatoires, déjà vus par le prefix cache de vLLM (TTFT trop bas).
 
-# 3 repetitions of each concurrency level, to check that results are stable
+# 3 répétitions de chaque niveau de concurrence, pour vérifier la stabilité des résultats
 for REP in 1 2 3; do
     for C in 1 4 16 32 64; do
         $BENCH --num-prompts $((C * 8)) --max-concurrency "$C" --seed $((REP * 100 + C)) \

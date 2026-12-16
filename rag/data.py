@@ -1,27 +1,27 @@
-"""Evaluation data for the whole project, built from SQuAD v1.1.
+"""Données d'évaluation de tout le projet, construites à partir de SQuAD v1.1.
 
-Why SQuAD: every question comes with the paragraph that contains its answer
-and the answer itself. That gives us, on one fixed set:
-  - a retrieval ground truth (is the gold paragraph in the top-k?)
-  - an answer ground truth (EM / F1 of the generated answer)
+Pourquoi SQuAD : chaque question est fournie avec le paragraphe qui contient sa
+réponse, et la réponse elle-même. On obtient ainsi, sur un seul jeu fixe :
+  - une vérité terrain pour la recherche (le paragraphe de référence est-il dans le top-k ?)
+  - une vérité terrain pour la réponse (EM / F1 de la réponse générée)
 
-Corpus  = all unique paragraphs of the validation split
-          (+ optional train paragraphs, only to make the index bigger)
-Queries = a fixed random sample of validation questions
+Corpus  = tous les paragraphes uniques du split de validation
+          (+ paragraphes de train en option, uniquement pour agrandir l'index)
+Requêtes = un échantillon aléatoire fixe de questions de validation
 """
 from datasets import load_dataset
 
 
 def load_squad_rag(n_questions=1000, n_distractors=0, seed=0):
-    """Return (passages, queries).
+    """Renvoie (passages, queries).
 
-    passages: list of strings, the index of a passage is its id
-    queries:  list of dicts {question, answers, gold_pid}
+    passages : liste de chaînes, l'indice d'un passage est son id
+    queries :  liste de dicts {question, answers, gold_pid}
     """
     val = load_dataset("rajpurkar/squad", split="validation")
 
     passages = []
-    pid_of = {}  # paragraph text -> passage id (SQuAD repeats each paragraph)
+    pid_of = {}  # texte du paragraphe -> id du passage (SQuAD répète chaque paragraphe)
 
     def add_passage(text):
         if text not in pid_of:
@@ -29,7 +29,7 @@ def load_squad_rag(n_questions=1000, n_distractors=0, seed=0):
             passages.append(text)
         return pid_of[text]
 
-    # Fixed sample of questions (same seed => same set for every experiment)
+    # Échantillon fixe de questions (même graine => même jeu pour chaque expérience)
     queries = []
     for ex in val.shuffle(seed=seed).select(range(min(n_questions, len(val)))):
         queries.append({
@@ -38,11 +38,11 @@ def load_squad_rag(n_questions=1000, n_distractors=0, seed=0):
             "gold_pid": add_passage(ex["context"]),
         })
 
-    # The full validation paragraph set always stays in the corpus
+    # L'ensemble complet des paragraphes de validation reste toujours dans le corpus
     for ex in val:
         add_passage(ex["context"])
 
-    # Optional distractors from the train split, to test a larger index
+    # Distracteurs optionnels issus du split train, pour tester un index plus grand
     if n_distractors:
         train = load_dataset("rajpurkar/squad", split="train")
         for text in train.unique("context")[:n_distractors]:

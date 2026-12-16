@@ -1,11 +1,11 @@
 #!/bin/bash
-# One-time environment setup on FT3 (same layout as the AI-HPC lab).
-# Run it from the repository root on a login node.
+# Installation unique de l'environnement sur FT3 (même organisation que le TP AI-HPC).
+# À lancer depuis la racine du dépôt sur un nœud de connexion.
 set -e
 module purge
 module load python/3.10.8
 
-# HOME quota is small (20 GB): keep pip and Hugging Face caches in $STORE
+# Le quota du HOME est petit (20 Go) : garder les caches pip et Hugging Face dans $STORE
 export PIP_CACHE_DIR="$STORE/pip_cache"
 export HF_HOME="$STORE/hf_cache"
 
