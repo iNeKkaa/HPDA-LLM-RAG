@@ -41,6 +41,9 @@ PIPELINE_ONLY=${PIPELINE_ONLY:-0}
 # PIPE_ARGS="--rerank-candidates 20 --top-k 1" ou PIPE_ARGS="--embed BAAI/bge-large-en-v1.5".
 OUT=${OUT:-results/pipeline.jsonl}
 PIPE_ARGS=${PIPE_ARGS:-}
+# BENCH_INPUT : longueur des prompts du test de charge, en tokens. 700 ~ 3 passages + question ;
+# pour une config qui n'envoie qu'un passage (reranker -> 1), mettre ~300.
+BENCH_INPUT=${BENCH_INPUT:-700}
 # --cache-ram 0 : pas de copie de chaque requête terminée en RAM hôte. Par défaut llama-server
 # sauvegarde l'état de chaque requête (~220 Mio pour Qwen3.5) pour le réutiliser ; avec
 # des prompts tous différents, cela n'ajoute que copies et évictions (TTFT de 1-2 s à 1 utilisateur).
@@ -82,7 +85,7 @@ if [ "$PIPELINE_ONLY" = 1 ]; then exit 0; fi
 if ! kill -0 $SERVER_PID 2>/dev/null; then echo "Le serveur llama.cpp est mort pendant l'exécution RAG"; exit 1; fi
 
 BENCH="vllm bench serve --backend openai --model $HF_MODEL --tokenizer $TOKENIZER --port $PORT --dataset-name random
-       --random-input-len 700 --random-output-len 64 --ignore-eos"
+       --random-input-len $BENCH_INPUT --random-output-len 64 --ignore-eos"
 
 $BENCH --num-prompts 64 --max-concurrency 16 --seed 999   # échauffement, non sauvegardé
 

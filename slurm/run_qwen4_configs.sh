@@ -4,6 +4,7 @@
 #   ./slurm/run_qwen4_configs.sh 1   série 1 : un réglage à la fois par rapport à la référence
 #   ./slurm/run_qwen4_configs.sh 2   série 2 : combinaisons des réglages gagnants de la série 1
 #   ./slurm/run_qwen4_configs.sh 3   série 3 : lot de prefill 1024 combiné au reranker
+#   ./slurm/run_qwen4_configs.sh 4   les 3 configs retenues, avec test de charge (1 -> 64 utilisateurs)
 # Résultats : results/configs_qwen4.jsonl et results/answers/llamacpp-qwen4-*.jsonl
 # Après coup : python -m rag.configs results/configs_qwen4.jsonl --ref llamacpp-qwen4-ref
 set -e
@@ -36,6 +37,19 @@ if [ "${1:-1}" = 1 ]; then
     lancer fa-off    "--flash-attn off"                                 ""   # le défaut est « auto »
     lancer kv8       "--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0" ""
     (export PARALLEL=1 CTX=4096; lancer np1 "" "")                      # une seule requête servie à la fois
+elif [ "$1" = 4 ]; then
+    # Configs retenues (journal, 16/12). Pipeline (nouvelle mesure, aussi utile pour le bruit)
+    # puis test de charge. Prompts du test de charge : 300 tokens quand le reranker n'envoie
+    # qu'un passage, 700 sinon. Limite : les prompts du test sont aléatoires, le MTP y devine
+    # moins bien que sur de vraies réponses RAG (vu sur Qwen3.5, lot B2) : son gain sous
+    # charge est sous-estimé.
+    export PIPELINE_ONLY=0
+    export TOKENIZER=$(ls -d "$STORE"/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/*/tokenizer-compat | head -1)
+    lancer4() { TAG="llamacpp-qwen4-$1" EXTRA_ARGS="$BASE $2" PIPE_ARGS="$3" BENCH_INPUT="$4" \
+                    sbatch --export=ALL --time=02:30:00 --job-name="q4-$1" slurm/llamacpp.slurm; }
+    lancer4 cfg-ttft "--ubatch-size 1024" "$RR1" 300   # pro-TTFT
+    lancer4 cfg-tpot "$MTP 3"             ""     700   # pro-TPOT
+    lancer4 cfg-mid  "$MTP 2"             "$RR1" 300   # mid
 elif [ "$1" = 3 ]; then
     # ub1024 seul : TTFT perçu -44 ms (prompt de ~560 tokens en un lot au lieu de deux).
     # Avec 1 seul passage (~250 tokens), le prompt tient déjà dans le lot par défaut de 512 :
