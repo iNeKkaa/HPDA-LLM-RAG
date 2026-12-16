@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reranker : FAISS ramène N passages candidats, un cross-encoder garde les 3 meilleurs.
+# Reranker : FAISS ramène N passages candidats, un cross-encoder garde les TOPK meilleurs.
 # On compare N = 0 (sans reranker), 10, 20 et 50 :
 #   qualité (Recall@3, EM, F1) contre latence ajoutée avant le LLM (donc sur le TTFT).
 # Un seul serveur vLLM (MoE INT4) pour les 4 variantes, pipeline seul (batch 1).
@@ -11,6 +11,11 @@
 # Utilisation (ou slurm/run_rerank.sh) :
 #   sbatch slurm/rerank.slurm
 #   sbatch --export=ALL,RERANKER=BAAI/bge-reranker-base,SUFFIX= slurm/rerank.slurm   # 1er run
+#   sbatch --export=ALL,RERANKER=Qwen/Qwen3-Reranker-0.6B,SUFFIX=-qwen3,NS=20,TOPK=1 slurm/rerank.slurm
+#
+# TOPK=1 : on n'envoie au LLM que le passage classé 1er par le reranker. Prompt plus
+# court, donc prefill (TTFT) plus court : le reranker est rentable si son temps est
+# inférieur au prefill économisé ET si le Recall@1 reste proche du Recall@3 de FAISS.
 #SBATCH --job-name=rag_rerank
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=32  # règle FT3 : 32 CPU par GPU
@@ -24,6 +29,8 @@ OUT=results/pipeline_rerank.jsonl   # fichier propre à ce lot (pas de conflit G
 RERANKER=${RERANKER:-cross-encoder/ms-marco-MiniLM-L6-v2}
 SUFFIX=${SUFFIX--minilm}
 NS=${NS:-10 20 50}   # N = 0 (sans reranker) déjà mesuré au 1er run
+TOPK=${TOPK:-3}      # passages gardés après reranking ; ajouté au tag s'il ne vaut pas 3
+KTAG=""; [ "$TOPK" != 3 ] && KTAG="-k$TOPK"
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -50,7 +57,7 @@ echo "Serveur prêt : $(date)"
 
 for N in $NS; do
     python -m rag.pipeline --backend api --llm "$MODEL" \
-        --api-url "http://localhost:$PORT/v1" --top-k 3 --n-questions 200 \
+        --api-url "http://localhost:$PORT/v1" --top-k "$TOPK" --n-questions 200 \
         --rerank-candidates "$N" --reranker "$RERANKER" \
-        --tag "vllm-moe-int4-rerank${N}${SUFFIX}" --out "$OUT"
+        --tag "vllm-moe-int4-rerank${N}${SUFFIX}${KTAG}" --out "$OUT"
 done
