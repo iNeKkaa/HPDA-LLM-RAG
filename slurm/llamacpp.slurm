@@ -6,11 +6,11 @@
 #
 # Utilisation (A100) :
 #   sbatch --export=ALL,GGUF=Qwen3.5-9B-Q4_K_M.gguf,HF_MODEL=Qwen/Qwen3.5-9B,TAG=llamacpp-9b-q4km-a100 slurm/llamacpp.slurm
-# Qwen4 : la table Engram (per_layer_token_embd, 11,5 Go) est en RAM CPU d'office (couche
-# d'entrée). --no-mmap la charge entièrement au démarrage ; sans lui, elle est lue à la demande
-# depuis $STORE (réseau) et les premières requêtes sont 3 à 4× plus lentes. EXTRA_ARGS
-# remplace la valeur par défaut : garder --cache-ram 0.
-#   sbatch --time=02:00:00 --export=ALL,GGUF=UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf,HF_MODEL=Qwen/Qwen4-35B-A3B,TOKENIZER=<snapshot>/tokenizer-compat,EXTRA_ARGS="--cache-ram 0 --no-mmap",TAG=llamacpp-qwen4-q4km slurm/llamacpp.slurm
+# Qwen4 : la table Engram (per_layer_token_embd, 11,5 Go) est toujours côté CPU (couche
+# d'entrée). Par défaut (--lazy-mode auto, tables > 4 Gio), llama.cpp ne la garde pas en
+# mémoire : il en lit les lignes sur disque à la demande ($STORE, réseau). --lazy-mode off la
+# charge entièrement en RAM. EXTRA_ARGS remplace la valeur par défaut : garder --cache-ram 0.
+#   sbatch --time=02:00:00 --export=ALL,GGUF=UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf,HF_MODEL=Qwen/Qwen4-35B-A3B,TOKENIZER=<snapshot>/tokenizer-compat,EXTRA_ARGS="--cache-ram 0 --lazy-mode off",TAG=llamacpp-qwen4-q4km-engram-ram slurm/llamacpp.slurm
 # Utilisation (T4, partition viz : 1 seul T4 par utilisateur) :
 #   sbatch -p viz --gres=gpu:t4:1 --cpus-per-task=8 --mem=32G --export=ALL,GGUF=...,HF_MODEL=...,TAG=... slurm/llamacpp.slurm
 #SBATCH --job-name=rag_llamacpp
