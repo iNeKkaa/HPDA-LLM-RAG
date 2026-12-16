@@ -65,11 +65,16 @@ class Retriever:
             nlist = 4 * int(np.sqrt(len(x)))
             index = faiss.index_factory(dim, f"IVF{nlist},PQ{dim // 8}",
                                         faiss.METRIC_INNER_PRODUCT)
-            index.train(x)
-            index.nprobe = 16
 
+        # Move to the GPU *before* training, so IVF-PQ training (k-means) also
+        # runs on the GPU (training on CPU took ~30 min at 1M vectors).
         if self.gpu_index:
             index = faiss.index_cpu_to_gpu(faiss.StandardGpuResources(), 0, index)
+
+        if self.index_type != "flat":
+            index.train(x)
+            space = faiss.GpuParameterSpace() if self.gpu_index else faiss.ParameterSpace()
+            space.set_index_parameter(index, "nprobe", 16)
 
         index.add(x)
         self.index = index
