@@ -41,11 +41,18 @@ def main():
     p.add_argument("--warmup", type=int, default=5, help="premières requêtes non mesurées")
     p.add_argument("--tag", default="hf-bf16", help="nom de la variante dans les résultats")
     p.add_argument("--out", default="results/pipeline.jsonl")
+    p.add_argument("--rerank-candidates", type=int, default=0,
+                   help="0 = sans reranker ; N = FAISS ramène N passages, le reranker garde les top-k")
+    p.add_argument("--reranker", default="BAAI/bge-reranker-base")
     args = p.parse_args()
 
     passages, queries = load_squad_rag(args.n_questions)
     retriever = Retriever(args.embed, gpu_index=args.gpu_index)
     retriever.build(passages)
+    reranker = None
+    if args.rerank_candidates:
+        from rag.reranker import Reranker
+        reranker = Reranker(args.reranker)
     if args.backend == "hf":
         from rag.generator_hf import HFGenerator
         generator = HFGenerator(args.llm)
@@ -64,8 +71,18 @@ def main():
 
         # 2. Recherche vectorielle
         t = time.perf_counter()
-        ids = retriever.search(emb, k=args.top_k)[0].tolist()
+        n_search = args.rerank_candidates or args.top_k
+        ids = retriever.search(emb, k=n_search)[0].tolist()
         search_s = time.perf_counter() - t
+
+        # 2 bis. Reranker (optionnel) : garde les top-k parmi les N candidats
+        rerank_s = 0.0
+        if reranker:
+            torch.cuda.synchronize()
+            t = time.perf_counter()
+            ids = reranker.rerank(q["question"], passages, ids, args.top_k)
+            torch.cuda.synchronize()
+            rerank_s = time.perf_counter() - t
 
         # 3. + 4. Prefill et decode (chronométrés dans le générateur)
         contexts = [passages[j] for j in ids]
@@ -83,9 +100,10 @@ def main():
         rows.append({
             "embed_s": embed_s,
             "search_s": search_s,
+            "rerank_s": rerank_s,
             "ttft_s": gen["ttft_s"],
             "tpot_s": gen["tpot_s"],
-            "e2e_s": embed_s + search_s + gen["ttft_s"] + gen["decode_s"],
+            "e2e_s": embed_s + search_s + rerank_s + gen["ttft_s"] + gen["decode_s"],
             "prompt_tokens": gen["prompt_tokens"],
             "hit": recall_at_k(ids, q["gold_pid"], args.top_k),
             "em": exact_match(gen["text"], q["answers"]),
@@ -96,10 +114,10 @@ def main():
         })
 
     result = {"tag": args.tag, "backend": args.backend, "embed_model": args.embed, "llm": args.llm,
-              "top_k": args.top_k, "n": len(rows), "gpu": torch.cuda.get_device_name(0)}
+              "top_k": args.top_k, "rerank_candidates": args.rerank_candidates, "n": len(rows), "gpu": torch.cuda.get_device_name(0)}
 
     # Distribution des latences en ms (p50 / p95 / p99, pas seulement la moyenne)
-    for key in ["embed_s", "search_s", "ttft_s", "tpot_s", "e2e_s"]:
+    for key in ["embed_s", "search_s", "rerank_s", "ttft_s", "tpot_s", "e2e_s"]:
         values = [r[key] for r in rows]
         name = key[:-2]
         for pct in (50, 95, 99):
