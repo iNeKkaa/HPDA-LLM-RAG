@@ -73,6 +73,7 @@ TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; A100, 1 utilisate
 |---|---|---|---|---|---|
 | Baseline : Qwen2.5-7B, transformers | **62 ms** | 9 ms | 143 ms | 1,00× | 74,5 |
 | Même 7B, vLLM | 68 ms | 17 ms | 118 ms | 1,21× | 73,9 |
+| Même 7B, vLLM, 5 passages (k = 5) | 90 ms | 17 ms | 144 ms | 1,00× | 77,4 |
 | MoE 35B-A3B INT4, vLLM (k = 3) | 112 ms | 14 ms | 133 ms | 1,07× | **78,5** |
 | MoE, 1 seul passage (k = 1) | 69 ms | 14 ms | **102 ms** | **1,40×** | 68,2 |
 | MoE + speculative decoding MTP | 123 ms | 14 ms | 149 ms | 0,96× | 78,3 |
@@ -89,6 +90,9 @@ TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; A100, 1 utilisate
 - Speculative decoding, reranker et 2 GPU allongent le TTFT : ils servent la génération,
   la qualité ou la mémoire, pas le premier mot.
 - L'embedding ralentit quand il partage le GPU avec vLLM (13 à 19 ms contre ~9 ms).
+- Cache de préfixe (mesuré sur le 7B) : 1 à 4 ms de gain seulement, car dans un RAG seule la
+  consigne système est commune aux questions. Le 7B avec 5 passages approche la qualité du
+  MoE (F1 77,4 contre 78,5) avec un premier token plus rapide (90 contre 112 ms perçus).
 
 ## Répartition du travail (pour ne pas se marcher dessus)
 
@@ -106,7 +110,7 @@ attribué à l'autre session.
 | Qwen4 (Engram sur disque / en RAM CPU) | A | `slurm/llamacpp.slurm` | `results/pipeline.jsonl`, `results/bench/llamacpp-qwen4-*` | fait |
 | Profilage / roofline | A | `slurm/profile_vllm.slurm` | `results/profiling/` | fait |
 | Nsight Systems : où partent les ~40 ms hors GPU du MoE | A | `slurm/nsys_vllm.slurm` | `results/profiling/nsys_gaps.jsonl` | en cours |
-| Cache de préfixe sur Qwen2.5-7B (repris du lot B1) | A | `slurm/topk_prefix.slurm` (`MODEL`, `TAG=vllm-7b-bf16`) | `results/pipeline_topk_prefix.jsonl` (tags `vllm-7b-bf16-k*`) | en cours |
+| Cache de préfixe sur Qwen2.5-7B (repris du lot B1) | A | `slurm/topk_prefix.slurm` (`MODEL`, `TAG=vllm-7b-bf16`) | `results/pipeline_topk_prefix.jsonl` (tags `vllm-7b-bf16-k*`) | fait : 1 à 4 ms de gain |
 | Synthèse TTFT | A | `python -m rag.ttft_table` | `docs/JOURNAL.md`, `README.md` | fait |
 | Journal, diapos, documentation, synthèse du rapport | A | – | `docs/`, `README.md` | continu |
 | **B1. Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | fait |
