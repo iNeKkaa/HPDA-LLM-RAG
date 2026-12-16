@@ -1,0 +1,24 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12641460. Previous errors about TMPDIR can be discarded
+{
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "index": "ivfpq",
+  "gpu_index": false,
+  "fp16": true,
+  "n_passages": 2067,
+  "n_random": 1000000,
+  "index_size": 1002067,
+  "n_queries": 1000,
+  "gpu": "NVIDIA A100-PCIE-40GB",
+  "index_build_s": 1846.9781116321683,
+  "recall@1": 0.548,
+  "recall@5": 0.817,
+  "recall@10": 0.89,
+  "mrr@10": 0.6652357142857143,
+  "embed_p50_ms": 8.897450286895037,
+  "embed_p95_ms": 8.971208380535245,
+  "search_p50_ms": 0.6798957474529743,
+  "search_p95_ms": 0.6842721253633499,
+  "batch_search_qps": 67370.75095163674,
+  "gpu_mem_mb": 638.30908203125,
+  "faiss_threads": 32
+}
