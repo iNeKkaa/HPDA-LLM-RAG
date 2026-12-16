@@ -3,6 +3,7 @@
 # aucun téléchargement nécessaire.
 #   ./slurm/run_qwen4_configs.sh 1   série 1 : un réglage à la fois par rapport à la référence
 #   ./slurm/run_qwen4_configs.sh 2   série 2 : combinaisons des réglages gagnants de la série 1
+#   ./slurm/run_qwen4_configs.sh 3   série 3 : lot de prefill 1024 combiné au reranker
 # Résultats : results/configs_qwen4.jsonl et results/answers/llamacpp-qwen4-*.jsonl
 # Après coup : python -m rag.configs results/configs_qwen4.jsonl --ref llamacpp-qwen4-ref
 set -e
@@ -35,6 +36,12 @@ if [ "${1:-1}" = 1 ]; then
     lancer fa-off    "--flash-attn off"                                 ""   # le défaut est « auto »
     lancer kv8       "--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0" ""
     (export PARALLEL=1 CTX=4096; lancer np1 "" "")                      # une seule requête servie à la fois
+elif [ "$1" = 3 ]; then
+    # ub1024 seul : TTFT perçu -44 ms (prompt de ~560 tokens en un lot au lieu de deux).
+    # Avec 1 seul passage (~250 tokens), le prompt tient déjà dans le lot par défaut de 512 :
+    # vérifier s'il reste un gain une fois combiné au reranker.
+    lancer rr20-k1-ub1024    "--ubatch-size 1024"          "$RR1"
+    (export PARALLEL=1 CTX=4096; lancer rr20-k1-mtp2-np1-ub1024 "$MTP 2 --ubatch-size 1024" "$RR1")
 else
     # Série 1 (16/12) : reranker -> 1 passage = TTFT -92 ms et F1 +1,3 ; MTP = TPOT -25 % ;
     # 1 requête à la fois = TTFT -30 ms ; KV 8 bits et k = 5 n'apportent rien.
