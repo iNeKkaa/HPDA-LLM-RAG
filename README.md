@@ -47,21 +47,41 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Quantification | BF16, FP8, INT8 (Q8_0), INT4 (GPTQ, Q4_K_M) | fait |
 | Matériel | A100-PCIE-40GB contre T4 (Turing) : embeddings faits, llama.cpp sur T4 | en cours (Antoine) |
 | Top-k et cache de préfixe | k = 1, 3, 5, 10, cache de préfixe vLLM activé / désactivé | **à lancer (collègue, voir ci-dessous)** |
+| **Qwen4-35B-A3B** (demande du prof) | GGUF INT4 dans llama.cpp ; table Engram (n-grammes, ~20B paramètres) sur GPU ou en RAM CPU | en cours (Antoine) |
 | Profilage | Nsight Systems, roofline (prefill du MoE, quantification sous charge) | à faire (Antoine) |
 | Reranker | bge-reranker-base (déjà téléchargé) | à coder, non attribué |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
 
+## Priorité donnée par le prof : le TTFT
+
+Le prof veut un système qui **répond vite au premier utilisateur** : la métrique principale
+est le **TTFT** (temps avant le premier token), puis le TPOT. Le RAG pèse sur le TTFT de deux
+façons : un coût fixe avant le LLM (embedding + recherche, ~10–15 ms, que l'accélération du
+LLM ne réduit pas : loi d'Amdahl) et un prompt rallongé (~20 → ~560 tokens) que le prefill
+doit traiter. Il veut aussi Recall@k comme métrique de la recherche, et **Qwen4** dans les
+résultats, avec une explication de son poids dans le rapport.
+
 ## Répartition du travail (pour ne pas se marcher dessus)
 
-Chaque lot écrit dans **ses propres fichiers de résultats** : aucun conflit Git possible.
-Avant de commencer et avant de pousser : `git pull --rebase`.
+Deux sessions travaillent en parallèle, chacune sur **son propre compte FT3** :
+- **session A** : Antoine (ici) ;
+- **session B** : collègue.
 
-| Lot | Qui | Commande | Écrit uniquement dans |
-|---|---|---|---|
-| llama.cpp sur T4 | Antoine | (en cours) | `results/bench/llamacpp-*-t4_*`, `results/pipeline.jsonl` |
-| Profilage Nsight / roofline | Antoine | à venir | `results/profiling/` |
-| **Top-k + cache de préfixe** | **collègue** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` |
+Chaque lot écrit dans **ses propres fichiers de résultats** : aucun conflit Git possible.
+Avant de commencer et avant de pousser : `git pull --rebase`. Ne jamais lancer un lot
+attribué à l'autre session.
+
+| Lot | Session | Commande | Écrit uniquement dans | État |
+|---|---|---|---|---|
+| llama.cpp sur T4 | A | (déjà soumis) | `results/bench/llamacpp-*-t4_*`, `results/pipeline.jsonl` | en cours |
+| Qwen4 (Engram sur GPU / en RAM CPU) | A | à venir (`slurm/llamacpp.slurm`) | `results/pipeline.jsonl`, `results/bench/llamacpp-qwen4-*` | en cours |
+| Profilage Nsight / roofline | A | à venir | `results/profiling/` | à faire |
+| Journal, diapos, documentation, synthèse du rapport | A | – | `docs/`, `README.md` | continu |
+| **Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | **à lancer** |
+
+Quand le lot B est fini et poussé, la session A l'intègre au journal et aux diapos. Le lot
+suivant de la session B sera ajouté ici (rien d'autre à lancer d'ici là).
 
 ### Lot « top-k + cache de préfixe » : marche à suivre (autre compte FT3)
 
