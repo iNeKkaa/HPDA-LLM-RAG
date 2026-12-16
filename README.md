@@ -46,9 +46,9 @@ Même jeu, graine fixe, pour toutes les variantes.
 | LLM de référence | Qwen3.5-9B BF16, Qwen3.5-27B GPTQ-Int4 ; Qwen2.5-7B pour l'effet du moteur | fait |
 | Moteur de service | transformers (baseline), vLLM, SGLang, llama.cpp (sur A100) | fait |
 | Quantification | BF16, FP8, INT8 (Q8_0), INT4 (GPTQ, Q4_K_M) | fait |
-| Matériel | A100-PCIE-40GB contre T4 (Turing) : embeddings faits, llama.cpp sur T4 | en cours (Antoine) |
+| Matériel | A100-PCIE-40GB contre T4 (Turing) : embeddings et llama.cpp | fait : décodage 4× plus lent sur T4 (bande passante) |
 | Top-k et cache de préfixe | k = 1, 3, 5, 10, cache de préfixe vLLM activé / désactivé | fait (session B) : k = 3 meilleur compromis TTFT ; cache de préfixe non mesurable sur le MoE hybride |
-| **Qwen4-35B-A3B** (demande du prof) | GGUF INT4 dans llama.cpp ; table Engram (n-grammes, ~20B paramètres) lue sur disque à la demande ou chargée en RAM CPU | en cours (Antoine) |
+| **Qwen4-35B-A3B** (demande du prof) | GGUF INT4 dans llama.cpp ; table Engram (n-grammes, ~20B paramètres) lue sur disque à la demande ou chargée en RAM CPU | fait (Antoine) : en RAM, TTFT 242 ms contre 899 sur disque |
 | Profilage | profileur PyTorch de vLLM, roofline (`python -m rag.roofline`) | fait (Antoine) : prefill du MoE à 13 % du pic |
 | Reranker | bge-reranker-base : N = 0, 10, 20, 50 candidats reclassés, top 3 gardés | **à lancer (session B)** |
 | Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | fait (session B) : décodage −35 % sur du vrai RAG, TTFT +10 ms |
@@ -76,8 +76,8 @@ attribué à l'autre session.
 
 | Lot | Session | Commande | Écrit uniquement dans | État |
 |---|---|---|---|---|
-| llama.cpp sur T4 | A | (déjà soumis) | `results/bench/llamacpp-*-t4_*`, `results/pipeline.jsonl` | en cours |
-| Qwen4 (Engram sur disque / en RAM CPU) | A | `slurm/llamacpp.slurm` | `results/pipeline.jsonl`, `results/bench/llamacpp-qwen4-*` | en cours |
+| llama.cpp sur T4 | A | `slurm/llamacpp.slurm` | `results/bench/llamacpp-*-t4_*`, `results/pipeline.jsonl` | fait |
+| Qwen4 (Engram sur disque / en RAM CPU) | A | `slurm/llamacpp.slurm` | `results/pipeline.jsonl`, `results/bench/llamacpp-qwen4-*` | fait |
 | Profilage / roofline | A | `slurm/profile_vllm.slurm` | `results/profiling/` | fait |
 | Journal, diapos, documentation, synthèse du rapport | A | – | `docs/`, `README.md` | continu |
 | **B1. Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | fait |
