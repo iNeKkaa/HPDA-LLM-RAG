@@ -14,13 +14,15 @@ import json
 import os
 import re
 
-# Famille d'un noyau d'après son nom (premier motif qui correspond)
+# Famille d'un noyau d'après son nom (premier motif qui correspond).
+# merge_16x16..., recompute_w_u... : noyaux Triton de l'attention linéaire (Gated DeltaNet).
 FAMILIES = [
     ("MoE (experts, routage)", r"moe|expert|marlin_moe|topk|router|align_block"),
-    ("attention linéaire", r"gated_delta|chunk_|fla_|recurrent|causal_conv|conv1d|ssm|mamba"),
+    ("attention linéaire", r"gated_delta|chunk_|fla_|recurrent|causal_conv|conv1d|ssm|mamba"
+                           r"|merge_16x16|recompute_w_u|solve_tril|wy_fast|kkt"),
     ("attention complète", r"flash|attn|attention|paged|fmha|softmax"),
     ("GEMM / GEMV (couches denses)", r"gemm|gemv|cutlass|sm80_|ampere_|marlin|cublas|xmma|matmul"),
-    ("normalisation, activation", r"norm|silu|gelu|act_and_mul|swiglu|sigmoid|rotary|rope"),
+    ("normalisation, activation", r"norm|rsqrt|silu|gelu|act_and_mul|swiglu|sigmoid|rotary|rope"),
     ("copies, échantillonnage, autres", r"."),
 ]
 
