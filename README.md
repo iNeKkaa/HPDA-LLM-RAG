@@ -63,6 +63,32 @@ LLM ne réduit pas : loi d'Amdahl) et un prompt rallongé (~20 → ~560 tokens) 
 doit traiter. Il veut aussi Recall@k comme métrique de la recherche, et **Qwen4** dans les
 résultats, avec une explication de son poids dans le rapport.
 
+### Synthèse : ce que voit l'utilisateur avant le premier mot
+
+`python -m rag.ttft_table` (détail et analyse dans [docs/JOURNAL.md](docs/JOURNAL.md)).
+TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; A100, 1 utilisateur.
+
+| Variante | TTFT perçu p50 | dont RAG | Bout en bout p50 | Speedup | F1 |
+|---|---|---|---|---|---|
+| Baseline : Qwen2.5-7B, transformers | **62 ms** | 9 ms | 143 ms | 1,00× | 74,5 |
+| Même 7B, vLLM | 68 ms | 17 ms | 118 ms | 1,21× | 73,9 |
+| MoE 35B-A3B INT4, vLLM (k = 3) | 112 ms | 14 ms | 133 ms | 1,07× | **78,5** |
+| MoE, 1 seul passage (k = 1) | 69 ms | 14 ms | **102 ms** | **1,40×** | 68,2 |
+| MoE + speculative decoding MTP | 123 ms | 14 ms | 149 ms | 0,96× | 78,3 |
+| MoE, llama.cpp | 215 ms | 10 ms | 257 ms | 0,56× | 78,8 |
+| Qwen4, llama.cpp, table en RAM | 252 ms | 10 ms | 333 ms | 0,43× | 68,2 |
+
+- **La baseline a déjà le meilleur premier token** : le prefill est limité par le calcul,
+  transformers fait déjà de bons GEMM. vLLM accélère le décodage (22,2 → 12,6 ms par
+  token), pas le premier token (54 → 51 ms).
+- **Speedup de bout en bout plafonné à 1,2–1,4×** : réponses courtes (~13 tokens), donc le
+  TTFT pèse lourd, et le coût fixe du RAG (9 à 17 ms) ne bouge pas (loi d'Amdahl).
+- **Seul levier qui réduit nettement le TTFT : moins de passages** (k = 1), au prix de
+  10 points de F1. Le MoE achète +4 points de F1 avec ~45 ms de TTFT en plus.
+- Speculative decoding, reranker et 2 GPU allongent le TTFT : ils servent la génération,
+  la qualité ou la mémoire, pas le premier mot.
+- L'embedding ralentit quand il partage le GPU avec vLLM (13 à 19 ms contre ~9 ms).
+
 ## Répartition du travail (pour ne pas se marcher dessus)
 
 Deux sessions travaillent en parallèle, chacune sur **son propre compte FT3** :
@@ -78,13 +104,19 @@ attribué à l'autre session.
 | llama.cpp sur T4 | A | `slurm/llamacpp.slurm` | `results/bench/llamacpp-*-t4_*`, `results/pipeline.jsonl` | fait |
 | Qwen4 (Engram sur disque / en RAM CPU) | A | `slurm/llamacpp.slurm` | `results/pipeline.jsonl`, `results/bench/llamacpp-qwen4-*` | fait |
 | Profilage / roofline | A | `slurm/profile_vllm.slurm` | `results/profiling/` | fait |
+| Nsight Systems : où partent les ~40 ms hors GPU du MoE | A | `slurm/nsys_vllm.slurm` | `results/profiling/nsys_gaps.jsonl` | en cours |
+| Cache de préfixe sur Qwen2.5-7B (repris du lot B1) | A | `slurm/topk_prefix.slurm` (`MODEL`, `TAG=vllm-7b-bf16`) | `results/pipeline_topk_prefix.jsonl` (tags `vllm-7b-bf16-k*`) | en cours |
+| Synthèse TTFT | A | `python -m rag.ttft_table` | `docs/JOURNAL.md`, `README.md` | fait |
 | Journal, diapos, documentation, synthèse du rapport | A | – | `docs/`, `README.md` | continu |
 | **B1. Top-k + cache de préfixe** | **B** | `./slurm/run_topk_prefix.sh` | `results/pipeline_topk_prefix.jsonl`, `results/answers/vllm-moe-int4-k*`, `logs/topk_*` | fait |
 | **B2. Speculative decoding (MTP)** | **B** | `./slurm/run_spec_decoding.sh` | `results/pipeline_spec.jsonl`, `results/bench/vllm-moe-int4-mtp*`, `results/answers/vllm-moe-int4-mtp*`, `logs/vllm_*` de ces jobs | fait |
 | **B3. Reranker** | **B** | `./slurm/run_rerank.sh` (relance avec ms-marco-MiniLM, voir le journal) | `results/pipeline_rerank.jsonl`, `results/answers/vllm-moe-int4-rerank*-minilm*`, `logs/rerank_*` | **à relancer** |
+| **B4. Embedding plus gros dans le pipeline** | **B** | `./slurm/run_embed_pipeline.sh` | `results/pipeline_embed.jsonl`, `results/answers/vllm-moe-int4-embed-*`, `logs/vllm_*` de ces jobs | **à lancer** |
+| **B5. Quantification du 7B dans vLLM** | **B** | `./slurm/run_quant7b.sh` | `results/pipeline_quant7b.jsonl`, `results/bench/vllm-7b-int*`, `results/answers/vllm-7b-int*`, `logs/vllm_*` de ces jobs | **à lancer** |
+| **B6. Figures du rapport par script** | **B** | `python -m rag.figures` (à écrire) | `rag/figures.py`, `docs/figures/` | **à faire** |
 
-Les trois lots B sont indépendants : les lancer dans l'ordre B1, B2, B3 (ou tous d'un coup,
-ils attendront leur tour dans la file). Quand un lot est fini et poussé, la session A
+Les lots B sont indépendants : les lancer tous d'un coup, ils attendront leur tour dans
+la file. Quand un lot est fini et poussé, la session A
 l'intègre au journal et aux diapos.
 
 Ce que chaque lot apporte (priorité TTFT du prof) :
@@ -92,7 +124,26 @@ Ce que chaque lot apporte (priorité TTFT du prof) :
 - **B2** : le modèle propose 1 ou 3 tokens d'avance et les vérifie en une passe : TPOT plus
   bas pour un utilisateur ? Et que devient le débit sous charge ?
 - **B3** : reclasser 10 à 50 candidats avant le LLM : combien de qualité gagnée pour combien
-  de millisecondes ajoutées avant le premier token ?
+  de millisecondes ajoutées avant le premier token ? 1er run avec bge-reranker-base :
+  il dégrade la recherche (voir le journal) ; **relancer** avec ms-marco-MiniLM (défaut
+  maintenant, `git pull` d'abord). Tags attendus : `vllm-moe-int4-rerank{10,20,50}-minilm`.
+- **B4** : bge-base et bge-large au lieu de bge-small. Le modèle d'embedding est sur le
+  chemin du premier token : le Recall@3 et le F1 gagnés valent-ils les ms ajoutées ?
+  Référence déjà mesurée : tag `vllm-moe-int4` (bge-small).
+- **B5** : Qwen2.5-7B en INT8 (GPTQ) et INT4 (AWQ) dans vLLM, comparé au BF16 (tag
+  `vllm-7b-bf16`). Hypothèse : TPOT plus bas (moins d'octets lus), TTFT inchangé (prefill
+  limité par le calcul). Qualité : perte d'EM / F1 ?
+- **B6** : écrire `rag/figures.py` (matplotlib, court et commenté, en français) qui lit
+  `results/` et produit dans `docs/figures/` des PNG pour le rapport :
+  1. débit (tok/s) selon le nombre d'utilisateurs : MoE vLLM, MoE SGLang, MoE llama.cpp,
+     7B vLLM (médiane des 3 runs, fichiers `results/bench/<tag>_c<N>_r<R>.json`, clé
+     `output_throughput`) ;
+  2. TTFT perçu en barres empilées (embedding, recherche, reranker, TTFT du LLM) pour les
+     variantes de `rag/ttft_table.py` (réutiliser sa liste `ROWS`) ;
+  3. nombre de passages k : F1 et TTFT selon k (`results/pipeline_topk_prefix.jsonl`) ;
+  4. T4 contre A100 : TPOT et TTFT du 9B Q4_K_M et Q8_0.
+  Une couleur fixe par moteur ou par modèle sur toutes les figures, axes titrés en
+  français, unités. Ne pas modifier `rag/ttft_table.py` ni les résultats.
 
 ### Session B : marche à suivre (autre compte FT3)
 
@@ -102,7 +153,9 @@ git clone https://github.com/iNeKkaa/HPDA-LLM-RAG.git && cd HPDA-LLM-RAG
 ./slurm/setup_env.sh                          # une fois, ~15 min (vLLM 0.19.1 dans $STORE/rag_venv)
 ./slurm/run_topk_prefix.sh                    # B1 : 2 jobs A100 (~30 min chacun)
 ./slurm/run_spec_decoding.sh                  # B2 : 2 jobs A100 (~40 min chacun)
-./slurm/run_rerank.sh                         # B3 : 1 job A100 (~40 min)
+./slurm/run_rerank.sh                         # B3 : 1 job A100 (~30 min), relance MiniLM
+./slurm/run_embed_pipeline.sh                 # B4 : 2 jobs A100 (~20 min chacun)
+./slurm/run_quant7b.sh                        # B5 : 2 jobs A100 (~40 min chacun)
 squeue -u $USER                               # suivi ; sorties dans logs/
 python -m rag.summarize                       # résultats une fois les jobs finis
 ```
