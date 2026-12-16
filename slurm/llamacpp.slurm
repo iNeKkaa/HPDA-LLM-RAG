@@ -25,6 +25,10 @@ TAG=${TAG:-llamacpp}
 PARALLEL=${PARALLEL:-64}
 # PIPELINE_ONLY=1: RAG pipeline only, no load test
 PIPELINE_ONLY=${PIPELINE_ONLY:-0}
+# --cache-ram 0: no copy of each finished request in host RAM. By default llama-server
+# saves the state of every request (~220 MiB for Qwen3.5) to reuse it later; with
+# all-different prompts it only adds copies and evictions (TTFT of 1-2 s at 1 user).
+EXTRA_ARGS=${EXTRA_ARGS:---cache-ram 0}
 PORT=$((20000 + SLURM_JOB_ID % 10000))
 
 module purge
@@ -39,7 +43,7 @@ nvidia-smi
 # -ngl 99: every layer on the GPU. --jinja: model chat template (needed for
 # enable_thinking=False sent by the client).
 "$STORE/llama.cpp/build/bin/llama-server" -m "$STORE/gguf/$GGUF" --alias "$HF_MODEL" \
-    --port "$PORT" -ngl 99 -np "$PARALLEL" -c $((PARALLEL * 1024)) --kv-unified --jinja &
+    --port "$PORT" -ngl 99 -np "$PARALLEL" -c $((PARALLEL * 1024)) --kv-unified --jinja $EXTRA_ARGS &
 SERVER_PID=$!
 trap 'kill $SERVER_PID 2>/dev/null' EXIT
 
