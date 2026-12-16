@@ -1,0 +1,6 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12662470. Previous errors about TMPDIR can be discarded
+FAISS seul                                    R@1 0.710  R@3 0.870
+or dans le top-20 : 0.940
+cross-encoder/ms-marco-MiniLM-L6-v2           R@1 0.850  R@3 0.915  rerank p50 16.4 ms
+Qwen/Qwen3-Reranker-0.6B                      R@1 0.850  R@3 0.930  rerank p50 124.0 ms
+Qwen/Qwen3-Reranker-4B                        R@1 0.880  R@3 0.935  rerank p50 494.7 ms
