@@ -265,6 +265,20 @@ d'un coup.
 - **« Quelle config vous recommandez ? »** Pour le 1er mot le plus rapide avec une bonne
   qualité : 7B vLLM avec 5 passages (90 ms, F1 77). Pour la meilleure qualité et la meilleure
   fluidité : le MoE INT4 avec 3 passages (112 ms, F1 78,5). Les deux sont très loin de la limite de 1 s.
+- **« Dense, MoE : c'est quoi la différence ? »** Un dense utilise **tous** ses poids à chaque
+  token (le 7B : ses 7 milliards). Un MoE n'en active qu'une partie, choisie par un routeur :
+  35B-A3B = 35 milliards au total, **3 milliards actifs** (8 experts sur 256). Capacité d'un gros
+  modèle pour le calcul d'un petit, mais il faut stocker tous les experts en mémoire.
+  (Engram, c'est autre chose : la table propre à Qwen4, ni le 7B ni le MoE n'en ont.)
+- **« Moins de contexte, ça accélère l'écriture (TPOT) ? »** Presque pas. À chaque token, le GPU
+  relit surtout les poids (~15 Go pour le 7B) ; le KV cache du contexte pèse < 100 Mo (< 1 %).
+  Mesuré : de 1 à 10 passages, TTFT × 5, TPOT + 3 à 5 % (7B : 12,4 → 12,8 ms). Le contexte
+  joue sur le TTFT et sur la qualité, pas sur le TPOT. Et un contexte peu pertinent ne ralentit
+  pas le modèle : le calcul par token est fixe ; il le fait juste se tromper plus.
+- **« Pourquoi le MoE écrit plus vite que le 7B ? »** Il relit moins d'octets par token :
+  ~3 Md de paramètres actifs, en INT4, soit ~4,4 Go, contre ~14 Go pour le 7B en BF16. **Biais à
+  avouer** : le 7B est en BF16 et le MoE en INT4, une partie de l'écart vient donc de la
+  quantification (un 7B INT4 lirait ~5 Go). Le lot B5 (7B INT4 dans vLLM) sépare les deux effets.
 
 ## 7. Ce qu'on ne sait pas (et comment le dire)
 

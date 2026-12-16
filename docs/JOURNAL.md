@@ -20,6 +20,19 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 
 ## 16 décembre 2026
 
+### Biais à corriger : 7B BF16 contre MoE INT4
+
+L'avance du MoE en TPOT (6,9 contre 12,6 ms) mélange deux effets : moins de paramètres
+actifs (~3 Md contre 7 Md) **et** une quantification plus forte (INT4 contre BF16). Octets
+relus par token : ~4,4 Go (MoE INT4), ~14 Go (7B BF16), ~5 Go estimés pour un 7B INT4. À
+quantification égale, l'écart de TPOT pourrait être faible, et l'avantage du MoE serait
+surtout la qualité (F1 78 contre 74). Le lot B5 (7B INT4 / INT8 dans vLLM) tranche : passé
+en priorité pour la session B.
+
+Autre mesure liée (lot B1) : de 1 à 10 passages, le TPOT ne bouge que de 3 à 5 % (7B : 12,4 →
+12,8 ms ; MoE : 6,9 → 7,2 ms) alors que le TTFT est multiplié par 5. Le KV cache du contexte
+(~56 Ko par token pour le 7B, < 100 Mo) pèse moins de 1 % des octets relus à chaque token.
+
 ### Passage du prof
 
 - Métrique de recherche : **Recall@k** (déjà mesurée : Recall@1/5/10 et MRR ; le lot top-k
