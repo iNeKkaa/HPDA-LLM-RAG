@@ -7,6 +7,7 @@ profilées séparément :
 Chaque phase envoie la requête plusieurs fois, l'une après l'autre (1 utilisateur).
 """
 import argparse
+import time
 
 from openai import OpenAI
 
@@ -20,6 +21,8 @@ def main():
     p.add_argument("--model", required=True)
     p.add_argument("--phase", choices=["prefill", "decode"], required=True)
     p.add_argument("--repeat", type=int, default=5)
+    p.add_argument("--pause", type=float, default=0,
+                   help="secondes entre deux requêtes (sépare les requêtes sur la frise Nsight)")
     args = p.parse_args()
 
     passages, queries = load_squad_rag(n_questions=args.repeat)
@@ -30,13 +33,17 @@ def main():
         # Passage de référence + les deux suivants : un prompt de RAG réaliste
         gold = q["gold_pid"]
         contexts = [passages[(gold + i) % len(passages)] for i in range(3)]
+        t0 = time.perf_counter()
         r = client.chat.completions.create(
             model=args.model, messages=build_messages(q["question"], contexts),
             max_tokens=max_tokens, temperature=0,
             # ignore_eos : la génération va jusqu'à max_tokens (même longueur à chaque fois)
             extra_body={"ignore_eos": True,
                         "chat_template_kwargs": {"enable_thinking": False}})
-        print(args.phase, "prompt", r.usage.prompt_tokens, "tokens générés", r.usage.completion_tokens)
+        ms = 1000 * (time.perf_counter() - t0)
+        print(args.phase, "prompt", r.usage.prompt_tokens, "tokens générés", r.usage.completion_tokens,
+              "durée client %.1f ms" % ms, flush=True)
+        time.sleep(args.pause)
 
 
 if __name__ == "__main__":

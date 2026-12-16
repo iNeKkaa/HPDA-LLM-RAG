@@ -10,6 +10,9 @@
 # Utilisation (les deux jobs, ou slurm/run_topk_prefix.sh qui les soumet) :
 #   sbatch --export=ALL,PREFIX_CACHE=1 slurm/topk_prefix.slurm
 #   sbatch --export=ALL,PREFIX_CACHE=0 slurm/topk_prefix.slurm
+# Sur le MoE (Qwen3.5, attention linéaire), vLLM désactive le cache de préfixe quoi qu'on
+# demande : pour le mesurer, un modèle à attention classique, avec un TAG à son nom :
+#   sbatch --export=ALL,PREFIX_CACHE=1,MODEL=Qwen/Qwen2.5-7B-Instruct,TAG=vllm-7b-bf16 slurm/topk_prefix.slurm
 #SBATCH --job-name=rag_topk
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=32  # règle FT3 : 32 CPU par GPU
@@ -20,6 +23,7 @@
 
 MODEL=${MODEL:-Qwen/Qwen3.5-35B-A3B-GPTQ-Int4}
 PREFIX_CACHE=${PREFIX_CACHE:-1}
+TAG=${TAG:-vllm-moe-int4}
 # Fichier de résultats séparé de results/pipeline.jsonl : pas de conflit Git entre
 # les personnes qui lancent des expériences en parallèle.
 OUT=results/pipeline_topk_prefix.jsonl
@@ -57,5 +61,5 @@ for K in 1 3 5 10; do
     curl -s -X POST "localhost:$PORT/reset_prefix_cache" > /dev/null || echo "ATTENTION : cache non vidé"
     python -m rag.pipeline --backend api --llm "$MODEL" \
         --api-url "http://localhost:$PORT/v1" --top-k "$K" --n-questions 200 \
-        --tag "vllm-moe-int4-k${K}-prefix-${NAME}" --out "$OUT"
+        --tag "${TAG}-k${K}-prefix-${NAME}" --out "$OUT"
 done
