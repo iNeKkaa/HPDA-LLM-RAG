@@ -315,6 +315,29 @@ SGLang 2,5 s (9B) et 4,3 s (MoE).
   sa qualité (F1 78,8).
 - Les runs avant correction sont dans `results/bench/llamacpp_prompt_cache/` (TTFT de 1–2 s).
 
+### Comparaison d'architectures : T4 contre A100 (llama.cpp, Qwen3.5-9B)
+
+T4 (Turing, 16 Go, 320 Go/s, 65 TFLOPS FP16) contre A100 (Ampere, 40 Go, 1 555 Go/s,
+312 TFLOPS BF16). Même binaire llama.cpp (compilé pour sm75 et sm80), mêmes GGUF, même
+client. Le BF16 (18 Go) ne tient pas sur un T4 de 16 Go : seulement Q8_0 et Q4_K_M.
+
+| | Q4_K_M · A100 | Q4_K_M · T4 | Q8_0 · A100 | Q8_0 · T4 |
+|---|---|---|---|---|
+| TTFT pipeline (p50) | 197 ms | 608 ms | 212 ms | 607 ms |
+| TPOT, 1 utilisateur | 7,5 ms | 29,1 ms | 9,0 ms | 35,9 ms |
+| Débit, 64 utilisateurs | 220 tok/s | 69 tok/s | 213 tok/s | 69 tok/s |
+| EM / F1 | 34,9 / 59,7 | 35,4 / 60,1 | 41,5 / 63,6 | 42,1 / 63,9 |
+
+- Décodage : l'A100 est **3,9 à 4,0× plus rapide**, proche du rapport des bandes passantes
+  (4,9×) : le décodage suit la mémoire, quelle que soit l'architecture.
+- Prefill (TTFT) : **~3× plus rapide** sur A100 ; rapport des pics de calcul 4,8×, mais le
+  TTFT de llama.cpp contient aussi des coûts fixes (CPU, HTTP) qui ne changent pas.
+- Débit sous charge : plafond à 69 tok/s sur T4 contre ~215 sur A100 (3,2×).
+- Qualité identique sur les deux GPU (mêmes poids, décodage glouton) : l'architecture ne
+  change que la vitesse.
+- Pour un utilisateur, le T4 donne encore une réponse en ~1 s (TTFT 0,6 s + ~13 tokens à
+  30 ms) : utilisable pour une démo, pas pour servir du monde.
+
 ### Ce qu'on en retient
 
 - **Effet du moteur** : même 7B, transformers 22,2 ms/token → vLLM 12,6 ms/token.
