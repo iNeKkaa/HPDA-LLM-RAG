@@ -18,6 +18,39 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | Comparer des GPU d'architectures différentes | embeddings faits, **llama.cpp en cours** | FT3 a des **T4** (Turing, partition `viz`, 1 GPU et 2 jobs max par utilisateur) : le MoE (22 Go) et le 9B BF16 (18 Go) ne tiennent pas sur 16 Go ; comparaison sur le 9B Q4_K_M et Q8_0 |
 | Bonus : Nsight / roofline | à faire | prefill du MoE 2× plus lent à expliquer |
 
+## 16 décembre 2026
+
+### Passage du prof
+
+- Métrique de recherche : **Recall@k** (déjà mesurée : Recall@1/5/10 et MRR ; le lot top-k
+  donne Recall@k en fonction de k).
+- Objectif : **répondre vite au premier utilisateur**, donc le **TTFT** en priorité. Si on
+  raisonne en speedup, c'est le RAG qui limite : coût fixe embedding + recherche (Amdahl)
+  et prompt rallongé que le prefill doit traiter.
+- Ajouter **Qwen4-35B-A3B** et expliquer dans le rapport **pourquoi il pèse si lourd**.
+
+### Qwen4-35B-A3B : pourquoi 57B paramètres pour un « 35B »
+
+Lu dans `config.json` et `model.safetensors.index.json` (Qwen/Qwen4-35B-A3B) :
+- 56,8B paramètres (113,7 Go en BF16), contre 35B pour Qwen3.5-35B-A3B. L'écart vient
+  d'une **mémoire de n-grammes (« Engram »)** : `ngram_vocab_size_base = 10 000 000`,
+  `ple_embed_dim = 2048`, dans la couche 2 (`ple_layer_ids = [2]`), découpée en 128 shards.
+  10 M × 2 048 ≈ **20,5B paramètres**.
+- Principe : pour chaque groupe de 3 tokens (`ngram_size = 3`), le modèle **lit quelques
+  lignes** de cette table (8 têtes par n-gramme) au lieu de calculer. Énormément de
+  mémoire, très peu de calcul et d'octets lus par token : de la connaissance stockée en
+  table de consultation. Accès très clairsemé, donc la table peut vivre en RAM CPU
+  (unsloth l'annonce même sur SSD).
+- Autres nouveautés : attention clairsemée avec « indexer » (budget 2 048 tokens),
+  hyper-connexions, couche MTP (plusieurs tokens prédits à la fois), attention linéaire
+  sur 3 couches sur 4 comme Qwen3.5.
+- Exécution : ni vLLM 0.19.1 ni transformers 5.20 ne connaissent `qwen4_moe` (il faut
+  transformers 5.26 et des versions de vLLM/SGLang compilées pour CUDA 13, impossibles sur
+  FT3). llama.cpp (compilé le 15/12) le gère : GGUF unsloth UD-Q4_K_M = 23,7 Go de modèle
+  + 11,5 Go de table Engram.
+- Expérience prévue : même modèle, table Engram **sur GPU** puis **en RAM CPU**, pour
+  mesurer ce que coûte son déplacement (TTFT, TPOT) et la mémoire GPU libérée.
+
 ## 15 décembre 2026
 
 ### Cadrage
