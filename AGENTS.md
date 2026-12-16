@@ -43,6 +43,10 @@ rag/metrics.py        EM, F1, Recall@k, MRR
 rag/eval_retrieval.py benchmark de la recherche seule
 rag/pipeline.py       RAG de bout en bout, latence par étape + qualité
 rag/summarize.py      résumé des résultats bruts (médiane des runs) : python -m rag.summarize
+rag/reranker.py       reranker cross-encoder optionnel (--rerank-candidates du pipeline)
+rag/profile_requests.py  requêtes envoyées pendant le profilage (slurm/profile_vllm.slurm)
+rag/kernels.py        temps GPU par famille de noyaux, à partir des traces du profileur
+rag/roofline.py       roofline A100 à partir de results/profiling/kernels.jsonl
 slurm/                scripts FT3 (installation, jobs)
 results/              résultats bruts (JSONL, JSON de vllm bench)
 logs/                 sorties des jobs SLURM gardées comme preuves

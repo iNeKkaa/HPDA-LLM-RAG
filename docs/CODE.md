@@ -27,7 +27,7 @@ décodage, un levier qui réduit les calculs accélère le prefill.
 
 ## 2. Le code, fichier par fichier
 
-Code volontairement court (~900 lignes en tout), sans framework RAG (pas de LangChain) :
+Code volontairement court (~900 lignes de Python en tout), sans framework RAG (pas de LangChain) :
 on veut chronométrer chaque étape nous-mêmes.
 
 | Fichier | Rôle | Point d'implémentation important |
@@ -41,6 +41,10 @@ on veut chronométrer chaque étape nous-mêmes.
 | `rag/eval_retrieval.py` | benchmark de la recherche seule | latence à 1 requête (p50/p95) + débit en lot, mémoire, threads FAISS |
 | `rag/pipeline.py` | RAG de bout en bout | latence par étape (p50/p95/p99), qualité, **réponses enregistrées** dans `results/answers/` |
 | `rag/summarize.py` | résumé des résultats bruts | médiane des 3 runs par palier |
+| `rag/reranker.py` | reranker cross-encoder (option `--rerank-candidates N`) | FP16 ; temps chronométré comme une étape à part (`rerank_s`) |
+| `rag/profile_requests.py` | requêtes envoyées pendant le profilage | vraies requêtes RAG ; phase prefill (1 token) ou décodage (128 tokens) |
+| `rag/kernels.py` | temps GPU par famille de noyaux | lit les traces du profileur PyTorch de vLLM ; classement par motif dans le nom du noyau |
+| `rag/roofline.py` | roofline A100 | FLOPs et octets lus calculés à partir des poids réels (safetensors) |
 | `slurm/*.slurm` | une expérience = un job | le job lance le serveur, attend `/health`, lance le client, arrête le serveur |
 
 Règles de mesure codées partout : `torch.cuda.synchronize()` avant de lire l'horloge,
