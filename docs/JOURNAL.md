@@ -48,16 +48,41 @@ Lu dans `config.json` et `model.safetensors.index.json` (Qwen/Qwen4-35B-A3B) :
   transformers 5.26 et des versions de vLLM/SGLang compilées pour CUDA 13, impossibles sur
   FT3). llama.cpp (compilé le 15/12) le gère : GGUF unsloth UD-Q4_K_M = 23,7 Go de modèle
   + 11,5 Go de table Engram.
-- Expérience prévue : même modèle, table Engram **sur GPU** puis **en RAM CPU**, pour
-  mesurer ce que coûte son déplacement (TTFT, TPOT) et la mémoire GPU libérée.
-- **Constat** : les deux variantes occupaient exactement la même mémoire GPU (31,5 Go). Dans
-  le code de llama.cpp, les tenseurs de la couche d'entrée (`LLM_TENSOR_LAYER_INPUT`, dont
-  `per_layer_token_embd`, c.-à-d. la table Engram) sont **toujours placés en RAM CPU**
-  (`dev_input = cpu_dev`), comme la table d'embeddings : le GPU ne reçoit que les quelques
-  lignes lues à chaque token. La variante « GPU » mesurait donc la même chose ; elle a été
-  annulée (dossier `results/bench/qwen4_engram_gpu_mislabelled/`). Tout mettre sur le GPU
-  ne tiendrait de toute façon pas : 35 Go de poids + cache KV sur 40 Go. C'est un résultat
-  en soi : llama.cpp applique d'office le placement prévu par les auteurs.
+- Expérience prévue au départ : table Engram **sur GPU** puis **en RAM CPU**. Abandonnée :
+  les deux variantes occupaient la même mémoire GPU (31,5 Go). Dans le code de llama.cpp,
+  les tenseurs de la couche d'entrée (`LLM_TENSOR_LAYER_INPUT`, dont `per_layer_token_embd`,
+  c.-à-d. la table Engram) sont **toujours côté CPU** (`dev_input = cpu_dev`), comme la
+  table d'embeddings ; le GPU ne reçoit que les lignes lues à chaque token. La variante
+  « GPU » a été annulée. Tout mettre sur le GPU ne tiendrait pas de toute façon (35 Go de
+  poids + cache KV sur 40 Go).
+- **Ce qui compte vraiment : où vit la table côté CPU.** Par défaut (`--lazy-mode auto`),
+  llama.cpp ne garde pas en mémoire les tables de plus de 4 Gio : il en lit les lignes
+  **sur disque à la demande** (ici `$STORE`, stockage réseau). `--lazy-mode off` la charge
+  entièrement en RAM. Même GGUF, même GPU, mêmes réponses (EM/F1 identiques) :
+
+| Qwen4 UD-Q4_K_M, llama.cpp, A100 | Engram sur disque | Engram en RAM | Qwen3.5-35B-A3B Q4_K_M |
+|---|---|---|---|
+| TTFT pipeline p50 / p95 | 899 / 1 695 ms | **242 / 316 ms** | 206 / 265 ms |
+| TPOT pipeline p50 | 25,7 ms | **10,4 ms** | 7,6 ms |
+| Bout en bout p50 / p95 | 1 168 / 2 237 ms | 333 / 567 ms | 257 / 375 ms |
+| Débit, 1 / 64 utilisateurs | 49 / 158 tok/s | 73 / 188 tok/s | 98 / 218 tok/s |
+| EM / F1 | 47,2 / 68,2 | 47,2 / 68,2 | 68,7 / 78,8 |
+
+  - Sur disque, la latence **baisse au fil du run** (TTFT à 1 utilisateur : 1 173, puis
+    313, puis 280 ms d'un run à l'autre) : le cache de pages du système se remplit peu à
+    peu avec les lignes déjà lues. Le pipeline, passé en premier, en paie le prix fort.
+  - En RAM : **TTFT 3,7× plus court, TPOT 2,5× plus court**. Réponse à la question du prof :
+    Qwen4 « pèse » 57B paramètres, mais 20,5B sont une table qu'on consulte (quelques
+    lignes par token) au lieu de la calculer. Elle n'a pas besoin d'être sur le GPU, il
+    suffit qu'elle soit en RAM : 11,5 Go de RAM CPU, 0 Go de GPU en plus.
+  - Face à Qwen3.5 sur le même moteur : +18 % de TTFT, +37 % de TPOT (consultation de la
+    table, transfert CPU → GPU des lignes lues, attention clairsemée), et un débit sous
+    charge un peu plus bas (188 contre 218 tok/s).
+  - F1 plus bas que Qwen3.5 (68,2 contre 78,8) à cause du style : Qwen4 répond en phrases
+    complètes (« The British East India Company was established in 1599. » pour « 1599 »),
+    ce que EM/F1 pénalisent. Sur un échantillon vérifié à la main, les réponses sont justes.
+  - Tag `llamacpp-qwen4-q4km-engram-cpu` = run « sur disque » (nom donné avant de
+    découvrir le mode lazy) ; `llamacpp-qwen4-q4km-engram-ram` = run en RAM.
 
 ### Lot B1 (session B) : nombre de passages k (`results/pipeline_topk_prefix.jsonl`)
 
