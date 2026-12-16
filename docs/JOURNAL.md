@@ -57,6 +57,10 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | SGLang en FP16 : plantage à la 1re requête (Triton, bf16/fp16) | état de convolution de l'attention linéaire en BF16 par défaut | `SGLANG_MAMBA_CONV_DTYPE=float16` (job 12639085) ; repli : SGLang sur le 9B BF16 (job 12639164) |
 | Job SGLang « COMPLETED » mais résultats vides | le test de charge tournait contre un serveur mort | les jobs vérifient que le serveur vit avant le test de charge ; résultats vides dans `results/bench/failed/` |
 | FAISS : job hors délai, CPU très lent à 1M | FAISS sur CPU sans nombre de threads fixé (probablement 1 seul cœur) | `OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK`, nombre de threads enregistré, relance 100k/1M (job 12638913) |
+| llama.cpp : pipeline RAG refusé (« exceeds the available context size ») | `-np 64 -c 65536` donne 1 024 tokens par requête, les prompts RAG vont jusqu'à ~1 300 | `--kv-unified` (cache partagé entre requêtes) |
+| llama.cpp : TTFT de 1–2 s à 1 utilisateur, résultats incohérents en charge | cache de prompts en RAM : ~220 Mio copiés à chaque requête, 39 935 évictions dans un seul job | `--cache-ram 0` ; runs biaisés dans `results/bench/llamacpp_prompt_cache/` |
+| FAISS IVF-PQ « GPU » aussi lent que le CPU à la construction | l'index était entraîné sur CPU puis copié sur GPU (30 min à 1M) | copie sur GPU avant l'entraînement (`rag/retriever.py`) |
+| Partition T4 (`viz`) | 1 GPU et 2 jobs par utilisateur ; jobs T4 hors délai en 1 h | `--time=02:00:00` |
 
 ### Biais de mesure trouvés
 
