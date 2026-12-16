@@ -50,6 +50,49 @@ Lu dans `config.json` et `model.safetensors.index.json` (Qwen/Qwen4-35B-A3B) :
   + 11,5 Go de table Engram.
 - Expérience prévue : même modèle, table Engram **sur GPU** puis **en RAM CPU**, pour
   mesurer ce que coûte son déplacement (TTFT, TPOT) et la mémoire GPU libérée.
+- **Constat** : les deux variantes occupaient exactement la même mémoire GPU (31,5 Go). Dans
+  le code de llama.cpp, les tenseurs de la couche d'entrée (`LLM_TENSOR_LAYER_INPUT`, dont
+  `per_layer_token_embd`, c.-à-d. la table Engram) sont **toujours placés en RAM CPU**
+  (`dev_input = cpu_dev`), comme la table d'embeddings : le GPU ne reçoit que les quelques
+  lignes lues à chaque token. La variante « GPU » mesurait donc la même chose ; elle a été
+  annulée (dossier `results/bench/qwen4_engram_gpu_mislabelled/`). Tout mettre sur le GPU
+  ne tiendrait de toute façon pas : 35 Go de poids + cache KV sur 40 Go. C'est un résultat
+  en soi : llama.cpp applique d'office le placement prévu par les auteurs.
+
+### Profilage vLLM : où va le temps GPU (`results/profiling/`, `python -m rag.roofline`)
+
+Profileur PyTorch de vLLM, `--enforce-eager`, 5 vraies requêtes RAG (~500 tokens de prompt)
+pour le prefill puis 5 × 128 tokens pour le décodage, 1 utilisateur. Biais trouvé et
+corrigé : l'échauffement réutilisait les questions profilées, le cache de préfixe sautait
+une partie du prefill du 7B (52 % de hits, 190,9 au lieu de 242,9 ms ; archivé dans
+`biased_prefix_cache_7b.jsonl`). Le MoE et le 9B (hybrides) n'ont pas ce cache dans vLLM.
+
+| Modèle | Prefill (ms/req) | TFLOPS (% du pic) | Décodage (ms/token, eager) | Débit mémoire |
+|---|---|---|---|---|
+| Qwen2.5-7B BF16 | 48,6 | 134 (43 %) | 12,5 | 1,13 To/s (73 %) |
+| Qwen3.5-9B BF16 | 62,9 | 110 (35 %) | 16,3 | 0,97 To/s |
+| Qwen3.5-35B-A3B INT4 | 62,0 | 39 (13 %) | 12,5 (6,9 en service) | 0,35 To/s |
+
+Répartition (familles de noyaux, `rag/kernels.py`) :
+- 7B et 9B : 80 à 90 % en GEMM cuBLAS, dans les deux phases. Le prefill est limité par le
+  calcul (intensité ~450 FLOP/octet, au-delà du point d'équilibre de 201), le décodage par
+  la bande passante (intensité ~1 FLOP/octet).
+- MoE, prefill : 47 % dans les experts (noyau Marlin INT4), 26 % en GEMM denses, 11 % en
+  attention linéaire. Avec ~500 tokens × 8 experts parmi 256, chaque expert ne traite
+  qu'environ 16 tokens : petites multiplications, déquantification INT4, et presque tous
+  les experts sont lus (≈ 21 Go). Intensité ~117 FLOP/octet, sous le point d'équilibre, et
+  seulement 13 % du pic : **c'est pourquoi le prefill du MoE n'est pas plus rapide que celui
+  d'un dense de 7 à 9B malgré 3B paramètres actifs.**
+- TTFT en service comparé au temps des noyaux : 7B 51 ms pour 48,6 ms de noyaux, 9B 66 pour
+  62,9, mais **MoE 100 pour 62**. Le MoE perd donc en plus ~40 ms hors du GPU (CPU entre
+  les noyaux, ordonnancement, état de l'attention linéaire) : à creuser avec Nsight Systems
+  si le temps le permet.
+- MoE, décodage : seulement ~4,4 Go lus par token, mais 12 % en copies et 10 % en
+  normalisations non fusionnées en mode eager : énormément de petits noyaux. En service
+  normal (CUDA graphs + torch.compile), le TPOT tombe à 6,9 ms ; le MoE reste loin de la
+  bande passante, il est limité par le nombre de noyaux et la latence de lancement.
+
+Figure : `results/profiling/roofline.png`.
 
 ## 15 décembre 2026
 
