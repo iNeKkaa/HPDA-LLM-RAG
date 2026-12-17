@@ -292,7 +292,7 @@ Q4_K_M par `llama-quantize`. Trois versions mesurées avec la config de référe
 ### Fine-tuning LoRA (`rag/finetune.py`, `slurm/finetune.slurm`)
 
 - **LoRA**, pas QLoRA : les 256 experts d'une couche forment un seul tenseur 3D, que
-  bitsandbytes ne compresse pas ; le modèle BF16 est réparti sur 4 A100 de 40 Go.
+  bitsandbytes ne compresse pas ; les couches BF16 (~68 Gio) sont réparties sur 2 A100 de 40 Go et la table Engram (41 Go) reste en RAM CPU.
 - Greffes sur l'attention seulement (`q/k/v/o_proj`, `linear_attn.in_proj_qkv/out_proj`) ;
   experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif 16,
   1 époque sur 4 000 exemples SQuAD *train*, perte sur la réponse seulement. Évaluation sur
@@ -305,7 +305,7 @@ Q4_K_M par `llama-quantize`. Trois versions mesurées avec la config de référe
   car transformers ≥ 5.26 (Qwen4) exige Python ≥ 3.11 et un venv garde la version de Python
   qui l'a créé.
 - État : essai sur 32 exemples (`sbatch --export=ALL,N=32 slurm/finetune.slurm`) en file ;
-  les nœuds à 4 GPU sont rares (démarrage estimé le 17/12 au soir).
+  passé de 4 à 2 GPU le 17/12 (les nœuds à 4 GPU sont rares : démarrage estimé à 22 h 50).
 
 ### Tâches B, phase 3 : Qwen3.5-35B-A3B (Nathan), marche à suivre
 
@@ -330,7 +330,7 @@ avoir arrondi une colonne de poids, **corrige les colonnes suivantes** pour comp
 Même idée, GPTQ va plus loin. Les deux sont de la calibration (inférence), pas de l'entraînement.
 Utiliser **le même texte de calibration** (`rag/calib.py`) des deux côtés : la comparaison A / B
 reste propre.
-| Fine-tuning | LoRA BF16 sur 4 A100, attention seulement | pareil (`rag/finetune.py` presque réutilisable) |
+| Fine-tuning | LoRA BF16 sur 2 A100 (Engram en RAM), attention seulement | pareil (`rag/finetune.py` presque réutilisable) |
 
 Point commun : les 256 experts de chaque couche sont fusionnés en un tenseur 3D
 (`mlp.experts.gate_up_proj`), donc **pas de QLoRA** (bitsandbytes ne traite que les couches

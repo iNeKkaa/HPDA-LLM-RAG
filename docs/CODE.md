@@ -53,7 +53,7 @@ on veut chronométrer chaque étape nous-mêmes.
 | `slurm/quantize_qwen4.slurm` | quantification maison de Qwen4 | imatrix sur CPU (GPU caché), puis `llama-quantize` Q4_K_M avec et sans imatrix ; BF16 copié sur le disque local |
 | `slurm/run_qwen4_quant.sh` | mesure des 3 Q4_K_M de Qwen4 | preset unsloth, maison avec et sans imatrix, même config de référence |
 | `rag/finetune.py` | fine-tuning LoRA de Qwen4 et fusion | LoRA sur l'attention (les experts fusionnés en un tenseur 3D empêchent le QLoRA) ; fusion W + (alpha/r)·B·A directement dans les safetensors |
-| `slurm/finetune.slurm` | chaîne complète du fine-tuning | téléchargement, LoRA sur 4 A100, fusion, GGUF, notre INT4, sur le disque local du nœud |
+| `slurm/finetune.slurm` | chaîne complète du fine-tuning | téléchargement, LoRA sur 2 A100 (Engram en RAM), fusion, GGUF, notre INT4, sur le disque local du nœud |
 | `slurm/setup_ft_env.sh` | venv de fine-tuning | Python 3.14 (module FT3) pour transformers ≥ 5.26 |
 | `slurm/*.slurm` | une expérience = un job | le job lance le serveur, attend `/health`, lance le client, arrête le serveur |
 

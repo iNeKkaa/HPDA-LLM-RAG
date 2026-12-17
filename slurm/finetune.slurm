@@ -14,16 +14,17 @@
 # sur Lustre (~50 Go). Ils sont effacés à la fin du job ; seuls l'adaptateur LoRA et le
 # GGUF INT4 sont gardés. Le téléchargement prend ~2 min (réseau de FT3).
 #
-# Le modèle BF16 complet (70 Go de couches + 41 Go de table Engram) est réparti sur 4 A100
-# de 40 Go (device_map="auto", 36 Gio de poids par GPU, le reste pour les activations).
+# Les couches BF16 (~68 Gio) sont réparties sur 2 A100 de 40 Go (couches 0-19 / 20-39, ~34 Gio
+# chacune) et la table Engram (41 Go) reste en RAM CPU (rag/finetune.py, device_map_2gpu).
+# 2 GPU plutôt que 4 : les nœuds à 4 GPU et plus sont rares sur FT3 (attente de plusieurs heures).
 #
 # Utilisation :
 #   sbatch --export=ALL,N=32 slurm/finetune.slurm   # essai rapide : toute la chaîne sur 32 exemples
 #   sbatch slurm/finetune.slurm                      # entraînement complet (4000 exemples)
 #SBATCH --job-name=q4-lora
-#SBATCH --gres=gpu:a100:4
-#SBATCH --cpus-per-task=48  # règle FT3 : 12 CPU par GPU quand on en demande plusieurs
-#SBATCH --mem=240G
+#SBATCH --gres=gpu:a100:2
+#SBATCH --cpus-per-task=24  # règle FT3 : 12 CPU par GPU quand on en demande plusieurs
+#SBATCH --mem=200G
 #SBATCH --time=06:00:00
 #SBATCH --output=logs/finetune_%j.out
 #SBATCH --error=logs/finetune_%j.err
@@ -67,7 +68,7 @@ module load python/3.10.8 gcc/12.3.0 cuda/12.8.0
 IMAT="$STORE/gguf/maison/imatrix-squad.gguf"
 QARGS=""; [ -f "$IMAT" ] && QARGS="--imatrix $IMAT"
 time "$STORE/llama.cpp/build/bin/llama-quantize" $QARGS \
-    "$GGUF_BF16" "$TMPDIR/q4.gguf" Q4_K_M 48
+    "$GGUF_BF16" "$TMPDIR/q4.gguf" Q4_K_M 24
 
 # 6. On garde le GGUF INT4 de l'entraînement complet seulement
 if [ "$N" -ge 1000 ]; then

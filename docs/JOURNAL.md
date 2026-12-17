@@ -94,8 +94,11 @@ Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à at
 
 - **Pas de QLoRA** : les 256 experts d'une couche forment un seul tenseur 3D
   (`mlp.experts.gate_up_proj`) ; bitsandbytes ne compresse que les couches linéaires, les experts
-  (~90 % des poids) resteraient en BF16. On fait du LoRA sur le modèle BF16 réparti sur 4 A100
-  (FT3 : 12 CPU par GPU au-delà d'un GPU).
+  (~90 % des poids) resteraient en BF16. On fait du LoRA sur le modèle BF16 : couches
+  (~68 Gio) sur 2 A100 (0-19 / 20-39), table Engram en RAM CPU (FT3 : 12 CPU par GPU au-delà d'un
+  GPU). D'abord prévu sur 4 A100, mais seuls deux nœuds en ont autant (démarrage estimé à 22 h 50).
+  L'INT4 pour l'entraînement ne ferait pas gagner de place (experts non compressibles par
+  bitsandbytes). Logits calculés sur la réponse seulement (sinon ~2,5 Go de plus sur le GPU 1).
 - **Greffes** : `q/k/v/o_proj` (10 blocs classiques) et `in_proj_qkv/out_proj` (30 blocs
   linéaires) ; experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif
   16, 1 époque sur 4 000 exemples SQuAD train, perte sur la réponse seulement.
