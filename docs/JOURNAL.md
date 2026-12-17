@@ -43,6 +43,28 @@ Qwen3.5 sous llama.cpp les sépare (test de charge, prompts de 700 tokens, tok/s
 - Les deux sessions arrivent aux mêmes conclusions sur deux moteurs (reranker → 1 passage = levier
   TTFT et qualité ; le MTP gagne à 1 utilisateur et s'effondre sous charge ; prompt court = débit).
 
+### Phase 2 Qwen3.5, étape 5 (session B) : combinaisons autour de k = 2 et formats de poids
+
+Combinaisons (`results/configs_qwen35.jsonl`, 1 utilisateur) : `large-rr5-k1` (bge-large +
+reranker 5 → 1) donne le meilleur F1 de toutes les configs, **82,8**, pour 81 ms de TTFT perçu ;
+`rr5-k1-mtp3` : TPOT 4,5 ms, 84 ms ; `rr10-k2` est plus lent (TPOT 10,2 ms, à revérifier).
+
+Formats de poids **téléchargés** (presets), sur les configs finales (`results/quants_qwen35.jsonl`,
+TTFT du LLM seul, sans le RAG) :
+
+| Format | GPU | TTFT LLM (k = 2) | TPOT | F1 k = 2 | F1 rr5-k1 | F1 large-rr5-k1 |
+|---|---|---|---|---|---|---|
+| BF16 | 2 | 114 ms | 6,4 ms | 74,8 | 79,9 | – |
+| FP8 (W8A16) | 2 | 55 ms | 6,2 ms | 74,6 | 80,2 | 82,6 |
+| GPTQ INT4 (officiel) | 1 | 54 ms | 6,9 ms | 74,9 | 80,5 | 82,7 |
+| AWQ INT4 (QuantTrio) | 1 | 55 ms | 7,1 ms | 75,1 | 79,2 | 82,2 |
+| INT8 W8A8 (RedHatAI) | 2 | – | – | – | – | – |
+
+- **L'INT4 ne coûte rien en qualité sur ce MoE** (F1 à ± 1 point du BF16), et tient sur 1 GPU.
+- Le BF16 sur 2 GPU a un TTFT doublé (communication entre GPU à chaque couche).
+- W8A8 : le serveur vLLM meurt au démarrage (job 12685533), cause à lire dans le `.err`.
+- Ce sont des presets : la quantification maison demandée par le prof reste à faire côté B.
+
 ### Python 3.14 sur FT3 : le blocage « Python 3.10 » était faux
 
 FT3 fournit `python/3.14.0` derrière `module load spack/system` (vu avec `module spider python`).
