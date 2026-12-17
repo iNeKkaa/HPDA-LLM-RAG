@@ -1,11 +1,24 @@
 #!/bin/bash
-# Fine-tuning LoRA de Qwen4 sur SQuAD (rag/finetune.py), puis fusion de l'adaptateur.
+# Chaîne complète du fine-tuning de Qwen4, dans un seul job :
+#   1. téléchargement des poids HF BF16 (113,7 Go) sur le disque local du nœud ;
+#   2. entraînement LoRA sur SQuAD train (rag/finetune.py train) ;
+#   3. fusion de l'adaptateur dans les poids (rag/finetune.py merge) ;
+#   4. conversion en GGUF BF16 (convertisseur de llama.cpp, qui gère Qwen4) ;
+#   5. quantification Q4_K_M avec NOTRE imatrix SQuAD (calculée sur le modèle d'origine par
+#      quantize_qwen4.slurm : le fine-tuning ne touche que l'attention, l'importance des
+#      poids des experts ne change pas) ;
+#   6. copie du GGUF INT4 (~33 Go) dans $STORE/gguf/maison/.
+#
+# Pourquoi le disque local du nœud ($TMPDIR, 780 Go de NVMe) : les poids HF, le modèle fusionné
+# et le GGUF BF16 font ~340 Go en tout, plus que ce qu'il reste sur le Store (500 Go) ou
+# sur Lustre (~50 Go). Ils sont effacés à la fin du job ; seuls l'adaptateur LoRA et le
+# GGUF INT4 sont gardés. Le téléchargement prend ~2 min (réseau de FT3).
+#
 # Le modèle BF16 complet (70 Go de couches + 41 Go de table Engram) est réparti sur 4 A100
 # de 40 Go (device_map="auto", 36 Gio de poids par GPU, le reste pour les activations).
-# Les poids HF sont sur le scratch Lustre (le Store n'a plus la place).
 #
 # Utilisation :
-#   sbatch --export=ALL,N=32 slurm/finetune.slurm   # essai rapide (chargement, mémoire, vitesse)
+#   sbatch --export=ALL,N=32 slurm/finetune.slurm   # essai rapide : toute la chaîne sur 32 exemples
 #   sbatch slurm/finetune.slurm                      # entraînement complet (4000 exemples)
 #SBATCH --job-name=q4-lora
 #SBATCH --gres=gpu:a100:4
@@ -20,18 +33,45 @@ N=${N:-4000}
 module purge
 module load spack/system python/3.14.0  # venv de fine-tuning (transformers >= 5.26)
 source "$LUSTRE/ft_venv/bin/activate"
-export HF_HOME="$STORE/hf_cache"  # datasets SQuAD déjà en cache
+export HF_DATASETS_CACHE="$STORE/hf_cache/datasets"  # SQuAD déjà en cache
 cd "$SLURM_SUBMIT_DIR"
-
-MODEL=$(ls -d "$LUSTRE"/hf_cache/hub/models--Qwen--Qwen4-35B-A3B/snapshots/* | head -1)
-OUT="$LUSTRE/finetune/lora-n$N"
 echo "Nœud : $(hostname) | Job : $SLURM_JOB_ID | N=$N | $(date)"
 nvidia-smi --query-gpu=name,memory.total --format=csv
+df -h "$TMPDIR" | tail -1
 
-time python -m rag.finetune train --model "$MODEL" --out "$OUT" --n "$N"
+MODEL="$TMPDIR/Qwen4-35B-A3B"
+ADAPTER="$STORE/finetune/lora-n$N"   # petit : on le garde
+MERGED="$TMPDIR/merged"
+GGUF_BF16="$TMPDIR/Qwen4-35B-A3B-lora-n$N-BF16.gguf"
+GGUF_Q4="$STORE/gguf/maison/Qwen4-35B-A3B-lora-n$N-Q4_K_M-imat.gguf"
+mkdir -p "$STORE/finetune"
+
+# 1. Poids HF (HF_HUB_DISABLE_XET : le protocole xet échoue en écriture sur ce cluster)
+time HF_HUB_DISABLE_XET=1 hf download Qwen/Qwen4-35B-A3B --local-dir "$MODEL" --max-workers 16
+
+# 2-3. Entraînement puis fusion
+time python -m rag.finetune train --model "$MODEL" --out "$ADAPTER" --n "$N"
 nvidia-smi --query-gpu=memory.used --format=csv
-# Fusion seulement pour l'entraînement complet (l'essai rapide ne vérifie que l'entraînement)
+time python -m rag.finetune merge --model "$MODEL" --adapter "$ADAPTER" --out "$MERGED"
+rm -rf "$MODEL/.cache"
+
+# 4. Conversion en GGUF BF16 (gguf-py du même dépôt llama.cpp que le convertisseur)
+export PYTHONPATH="$STORE/llama.cpp/gguf-py"
+time python "$STORE/llama.cpp/convert_hf_to_gguf.py" \
+    "$MERGED" --outtype bf16 --outfile "$GGUF_BF16"
+
+# 5. Quantification avec notre imatrix (binaires llama.cpp : leur environnement de modules)
+module purge
+module load python/3.10.8 gcc/12.3.0 cuda/12.8.0
+# (si l'imatrix n'est pas encore prête, l'essai rapide quantifie sans : il ne teste que la chaîne)
+IMAT="$STORE/gguf/maison/imatrix-squad.gguf"
+QARGS=""; [ -f "$IMAT" ] && QARGS="--imatrix $IMAT"
+time "$STORE/llama.cpp/build/bin/llama-quantize" $QARGS \
+    "$GGUF_BF16" "$TMPDIR/q4.gguf" Q4_K_M 64
+
+# 6. On garde le GGUF INT4 de l'entraînement complet seulement
 if [ "$N" -ge 1000 ]; then
-    time python -m rag.finetune merge --model "$MODEL" --adapter "$OUT" --out "$OUT-merged"
+    cp "$TMPDIR/q4.gguf" "$GGUF_Q4"
+    ls -l "$GGUF_Q4"
 fi
 echo "Fin : $(date)"
