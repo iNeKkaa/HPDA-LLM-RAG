@@ -1,0 +1,38 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12685533. Previous errors about TMPDIR can be discarded
+Nœud : c210-13 | Job : 12685533 | Format : q35-w8a8-tp2 | Modèle : RedHatAI/Qwen3.5-35B-A3B-quantized.w8a8 | TP : 2 | Thu Dec 17 03:17:40 PM CET 2026
+Thu Dec 17 15:17:40 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-PCIE-40GB          On  |   00000000:17:00.0 Off |                    0 |
+| N/A   32C    P0             35W /  250W |       0MiB /  40960MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+|   1  NVIDIA A100-PCIE-40GB          On  |   00000000:98:00.0 Off |                    0 |
+| N/A   34C    P0             33W /  250W |       0MiB /  40960MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+(APIServer pid=2105022) INFO 12-17 15:18:24 [utils.py:299] 
+(APIServer pid=2105022) INFO 12-17 15:18:24 [utils.py:299]        █     █     █▄   ▄█
+(APIServer pid=2105022) INFO 12-17 15:18:24 [utils.py:299]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.19.1
+(APIServer pid=2105022) INFO 12-17 15:18:24 [utils.py:299]   █▄█▀ █     █     █     █  model   RedHatAI/Qwen3.5-35B-A3B-quantized.w8a8
+(APIServer pid=2105022) INFO 12-17 15:18:24 [utils.py:299]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=2105022) INFO 12-17 15:18:24 [utils.py:299] 
+(APIServer pid=2105022) INFO 12-17 15:18:24 [utils.py:233] non-default args: {'model_tag': 'RedHatAI/Qwen3.5-35B-A3B-quantized.w8a8', 'port': 25533, 'model': 'RedHatAI/Qwen3.5-35B-A3B-quantized.w8a8', 'max_model_len': 8192, 'tensor_parallel_size': 2, 'gpu_memory_utilization': 0.85}
+(APIServer pid=2105022) INFO 12-17 15:18:26 [model.py:549] Resolved architecture: Qwen3_5MoeForConditionalGeneration
+(APIServer pid=2105022) INFO 12-17 15:18:26 [model.py:1678] Using max model len 8192
+(APIServer pid=2105022) INFO 12-17 15:18:27 [config.py:281] Setting attention block size to 1056 tokens to ensure that attention page size is >= mamba page size.
+(APIServer pid=2105022) INFO 12-17 15:18:27 [config.py:312] Padding mamba page size by 0.76% to ensure that mamba page size and attention page size are exactly equal.
+Le serveur vLLM est mort
