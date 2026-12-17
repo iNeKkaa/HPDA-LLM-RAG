@@ -40,7 +40,7 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Étape | Variantes | État |
 |---|---|---|
 | Embedding | bge-small, bge-base, bge-large ; A100 et T4 | fait : bge-large +4 points de F1 pour +5 ms dans le pipeline |
-| Recherche vectorielle | FAISS CPU / GPU, Flat / IVF-PQ, de 2k à 1M vecteurs, entraînement GPU | fait (cuVS impossible : Python ≥ 3.12 requis) |
+| Recherche vectorielle | FAISS CPU / GPU, Flat / IVF-PQ, de 2k à 1M vecteurs, entraînement GPU | fait ; cuVS non testé (Python ≥ 3.12 requis : un module python/3.14.0 existe en fait sur FT3, trouvé le 17/12) |
 | LLM principal | Qwen3.5-35B-A3B (MoE, ~3B actifs) : GPTQ-Int4 sur 1 A100, FP8 sur 2 A100 | fait |
 | LLM de référence | Qwen3.5-9B BF16, Qwen3.5-27B GPTQ-Int4 ; Qwen2.5-7B pour l'effet du moteur | fait |
 | Moteur de service | transformers (baseline), vLLM, SGLang, llama.cpp (sur A100) | fait |
@@ -51,7 +51,9 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Profilage | profileur PyTorch de vLLM, roofline (`python -m rag.roofline`) | fait (Antoine) : prefill du MoE à 13 % du pic |
 | Reranker | N candidats reclassés, top 3 ou top 1 gardés ; bge, MiniLM, Qwen3 0.6B/4B | fait : MiniLM sur 20 candidats, F1 78,5 → 81,2 pour +13 ms ; Qwen3 aussi précis mais 124-495 ms ; top 1 en phase 2 |
 | Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | fait (session B) : décodage −35 % sur du vrai RAG, TTFT +10 ms |
-| **Phase 2 : 3 configs par modèle** | pro-TTFT, pro-TPOT, mid pour Qwen4 (A) et Qwen3.5 (B), puis charge et profilage | **en cours**, voir plus bas |
+| **Phase 2 : 3 configs par modèle** | pro-TTFT, pro-TPOT, mid pour Qwen4 (A) et Qwen3.5 (B), puis charge et profilage | fait : reranker → 1 passage = meilleur levier, le MTP s'effondre sous charge (voir plus bas) |
+| **Quantification maison** (demande du prof) | Qwen4 en Q4_K_M à partir du BF16, avec et sans notre imatrix SQuAD, contre le preset unsloth | **en cours** (Antoine), voir Phase 3 |
+| **Fine-tuning LoRA** (demande du prof) | Qwen4 sur SQuAD train, fusion, puis notre INT4 | **en cours** (Antoine), voir Phase 3 |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
 
@@ -115,6 +117,29 @@ attribuée à l'autre session.
 
 ## Phase 2 (17-18/12) : trois configurations par modèle, puis charge et profilage
 
+### Bilan (fait)
+
+| Modèle · config | Réglage | TTFT perçu | TPOT | Bout en bout | F1 | Débit à 64 utilisateurs |
+|---|---|---|---|---|---|---|
+| Qwen4 · référence | k = 3 | 258 ms | 10,4 ms | 340 ms | 68,2 | 188 tok/s |
+| Qwen4 · **pro-TTFT** | reranker 20 → 1 + lot de prefill 1024 | **152 ms** | 10,4 ms | 233 ms | 69,5 | **327 tok/s** |
+| Qwen4 · **pro-TPOT** | MTP 3 | 265 ms | **7,2 ms** | 331 ms | 68,6 | 96 tok/s |
+| Qwen4 · **mid** | reranker 20 → 1 + MTP 2 | 162 ms | 7,7 ms | **221 ms** | 69,3 | 131 tok/s |
+| Qwen3.5 · référence | k = 3 | 112 ms | 7,0 ms | 134 ms | 77,9 | 846 tok/s |
+| Qwen3.5 · **pro-TTFT** | k = 2 | **68 ms** | 6,9 ms | 104 ms | 75,5 | 1 188 tok/s |
+| Qwen3.5 · **pro-TPOT** | reranker 10 → 1 + MTP 3 | 86 ms | **4,4 ms** | 111 ms | 81,0 | 651 tok/s |
+| Qwen3.5 · **mid** | reranker 5 → 1 | 75 ms | 6,9 ms | 108 ms | 80,4 | **1 503 tok/s** |
+
+(1 utilisateur, p50, 195 questions ; débit : médiane de 3 runs, prompts à la longueur réelle de
+chaque config. Détails : `docs/JOURNAL.md` et `results/configs_qwen4.jsonl`, `results/configs_qwen35.jsonl`.)
+
+- **Mêmes conclusions sur deux modèles et deux moteurs** : envoyer moins de texte, mieux choisi
+  (reranker → 1 passage), gagne en TTFT, en qualité et en débit ; le MTP gagne à 1 utilisateur et
+  divise le débit par 2 à 3 sous charge.
+- **L'écart Qwen4 / Qwen3.5 sous charge vient surtout du moteur** : même Qwen3.5, vLLM débite ~4×
+  plus que llama.cpp à 64 utilisateurs (846 contre 218 tok/s) ; à moteur égal, Qwen4 n'est que
+  ~14 % sous Qwen3.5 (188 contre 218). L'écart de qualité (F1 68 contre 79), lui, vient du modèle.
+
 ### Le but
 
 Chacun prend **un modèle** et cherche, en jouant sur les réglages, **trois configurations** :
@@ -165,7 +190,7 @@ L'angle de chaque modèle dans le rapport :
 | Quand | Quoi |
 |---|---|
 | 17/12 | recherche des configs (un réglage à la fois, puis combinaisons) |
-| 18/12 matin | test de charge et profilage des 3 configs finales, pour chaque modèle |
+| 18/12 matin | mesure des quantifications maison ; fine-tuning et mesure du modèle fine-tuné |
 | 18/12 après-midi | **gel des expériences** ; résultats dans le journal ; rédaction |
 | 19/12 | rapport et figures |
 | 20/12 | relecture et rendu |
@@ -211,7 +236,7 @@ remesurer la référence et les meilleurs réglages dans `results/configs_qwen35
 | Levier | Joue sur | Déjà mesuré / comment |
 |---|---|---|
 | Nombre de passages k | TTFT | lot B1 : k = 1 → 55 ms de TTFT, F1 68 (hors garde-fou) |
-| Reranker MiniLM, 20 candidats → **1 passage** | TTFT sans perdre le bon passage | **à faire** : `PIPE_ARGS="--rerank-candidates 20 --top-k 1"` ; aussi avec Qwen3-Reranker-0.6B (`--reranker Qwen/Qwen3-Reranker-0.6B`, à télécharger d'abord) |
+| Reranker MiniLM, N candidats → **1 passage** | TTFT sans perdre le bon passage | fait : 5, 10 et 20 candidats ; 5 → 1 retenu pour mid |
 | Embedding bge-large | qualité | lot B4 : F1 82,2 pour +5 ms |
 | MTP (speculative decoding) | TPOT | lot B2 : 6,9 → 4,5 ms, TTFT +7 à 11 ms (voir `slurm/run_spec_decoding.sh`) |
 | INT4 (GPTQ) contre FP8 sur 2 GPU | TPOT, mémoire | FP8 : TPOT 6,2 ms, mais 2 GPU |
@@ -219,12 +244,67 @@ remesurer la référence et les meilleurs réglages dans `results/configs_qwen35
 | CUDA graphs / mode eager | TPOT | défaut = CUDA graphs ; `EXTRA_ARGS="--enforce-eager"` pour comparer |
 | Part de mémoire GPU réservée par vLLM | partage du GPU avec l'embedding (13 à 19 ms à côté de vLLM, 9 seul) | `GPU_UTIL=0.70` contre 0,85 (défaut) |
 
-### Restent aussi (session A, après les configs)
+### Restent aussi (session A)
 - Section du rapport « partage de la mémoire GPU entre les composants » (piste de
   l'énoncé) : qui occupe quoi sur les 40 Go, l'embedding ralenti à côté de vLLM, la table
   Engram de Qwen4 en RAM CPU.
 - TensorRT-LLM (cité par l'énoncé) : non testé, à justifier dans le rapport.
-- Rapport : plan dans [report/PLAN.md](report/PLAN.md).
+- Rapport : plan dans [report/PLAN.md](report/PLAN.md). Le prof demande, pour chaque partie,
+  une explication de ce que les résultats montrent (pas seulement les chiffres).
+
+## Phase 3 (17-18/12) : quantification maison et fine-tuning de Qwen4 (demande du prof)
+
+Le prof demande de quantifier nous-mêmes en INT4 au lieu de prendre le preset, puis de
+fine-tuner. On le fait sur Qwen4, avec llama.cpp. Session B : même démarche sur Qwen3.5 (à voir).
+
+**Ce que contient Qwen4** (`model.safetensors.index.json`) : 40 blocs, dont 30 à attention
+linéaire et 10 à attention classique ; dans chaque bloc un MoE de 256 experts (+ 1 partagé) ;
+une table Engram (n-grammes, 41 Go en BF16) ; une couche MTP. Total BF16 : 113 Go.
+
+### Quantification maison (`slurm/quantize_qwen4.slurm`, puis `slurm/run_qwen4_quant.sh`)
+
+Quantification **après entraînement** (aucun poids n'apprend) : le BF16 est arrondi en
+Q4_K_M par `llama-quantize`. Trois versions mesurées avec la config de référence :
+
+| Version | Ce qu'elle isole | Taille | État |
+|---|---|---|---|
+| Preset unsloth UD-Q4_K_M | leur imatrix + précision variable par couche | 35,2 Go | remesuré dans la même série |
+| Maison, **avec notre imatrix** | calibration sur notre tâche : 400 prompts RAG de SQuAD *train* (`rag/calib.py`) | 36,1 Go | fichier fait, mesure en file |
+| Maison, sans imatrix | arrondi naïf | ~36 Go | fichier fait, mesure en file |
+
+- L'imatrix mesure, en faisant lire des exemples au modèle BF16, quels poids reçoivent les
+  entrées les plus fortes ; l'arrondi protège ensuite ces poids-là. C'est de l'inférence, pas
+  un entraînement.
+- Sur Qwen4, la calibration ne couvre qu'une partie du modèle : ~97 % des experts ont été
+  activés par nos prompts, et la table Engram (une table qu'on lit, sans produit matriciel)
+  n'a pas d'imatrix. L'écart avec / sans imatrix devrait donc être petit.
+- Trois problèmes réglés, documentés dans le script : chargement par `mmap` trop lent depuis le
+  Store (→ `--load-mode none`, puis copie du BF16 sur le disque local du nœud) ; `llama-imatrix`
+  plante quand les experts restent en RAM et le reste va sur GPU (tenseurs copiés renommés
+  « CUDA0#… ») → imatrix sur CPU seul, GPU caché (`CUDA_VISIBLE_DEVICES=""`).
+- Résultats : `results/quant_qwen4.jsonl` ; comparaison :
+  `python -m rag.configs results/quant_qwen4.jsonl --ref llamacpp-qwen4-quant-unsloth`.
+
+### Fine-tuning LoRA (`rag/finetune.py`, `slurm/finetune.slurm`)
+
+- **LoRA**, pas QLoRA : les 256 experts d'une couche forment un seul tenseur 3D, que
+  bitsandbytes ne compresse pas ; le modèle BF16 est réparti sur 4 A100 de 40 Go.
+- Greffes sur l'attention seulement (`q/k/v/o_proj`, `linear_attn.in_proj_qkv/out_proj`) ;
+  experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif 16,
+  1 époque sur 4 000 exemples SQuAD *train*, perte sur la réponse seulement. Évaluation sur
+  SQuAD *validation* (articles différents) : on mesure la généralisation.
+- Un seul job fait toute la chaîne sur le disque NVMe local du nœud (780 Go) : téléchargement
+  des poids HF (~2 min), entraînement, fusion directe dans les safetensors, conversion GGUF
+  (`convert_hf_to_gguf.py`, qui gère Qwen4), quantification avec notre imatrix. On ne garde que
+  l'adaptateur (`$STORE/finetune/`) et le GGUF INT4 (`$STORE/gguf/maison/`).
+- Environnement : venv séparé en Python 3.14 (`slurm/setup_ft_env.sh`, `$LUSTRE/ft_venv`),
+  car transformers ≥ 5.26 (Qwen4) exige Python ≥ 3.11 et un venv garde la version de Python
+  qui l'a créé.
+- État : essai sur 32 exemples (`sbatch --export=ALL,N=32 slurm/finetune.slurm`) en file ;
+  les nœuds à 4 GPU sont rares (démarrage estimé le 17/12 au soir).
+
+**Limites de stockage sur FT3** : Store 500 Go et 300 000 fichiers ; Lustre ~50 Go en pratique ;
+disque local des nœuds GPU 780 Go, effacé à la fin du job.
 
 ## Phase 1 (15-16/12) : fait
 
