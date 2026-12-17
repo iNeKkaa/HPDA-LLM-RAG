@@ -15,7 +15,7 @@
 #SBATCH --gres=gpu:a100:1
 #SBATCH --cpus-per-task=32  # règle FT3 : 32 CPU par GPU
 #SBATCH --mem=200G          # le BF16 (113 Go) est lu en RAM
-#SBATCH --time=03:00:00
+#SBATCH --time=04:00:00
 #SBATCH --output=logs/quantize_%j.out
 #SBATCH --error=logs/quantize_%j.err
 
@@ -26,23 +26,28 @@ export HF_HOME="$STORE/hf_cache"
 cd "$SLURM_SUBMIT_DIR"
 
 BIN="$STORE/llama.cpp/build/bin"
-SRC="$STORE/gguf/BF16/Qwen4-35B-A3B-BF16-00001-of-00003.gguf"  # les autres morceaux suivent
 OUTDIR="$STORE/gguf/maison"
 mkdir -p "$OUTDIR"
 echo "Nœud : $(hostname) | Job : $SLURM_JOB_ID | $(date)"
+
+# 0. Copie du BF16 sur le disque NVMe local du nœud ($TMPDIR, 780 Go) : le modèle est lu trois
+# fois (imatrix + 2 quantifications) et le Store réseau ne débite parfois que ~50 Mo/s.
+time cp "$STORE"/gguf/BF16/Qwen4-35B-A3B-BF16-0000*-of-00003.gguf "$TMPDIR/"
+SRC="$TMPDIR/Qwen4-35B-A3B-BF16-00001-of-00003.gguf"  # les autres morceaux suivent
 
 # 1. Texte de calibration : 400 prompts RAG au format du pipeline (~200k tokens).
 source "$STORE/rag_venv/bin/activate"
 python -m rag.calib --out "$OUTDIR/calib.txt" --n 400
 
-# 2. Matrice d'importance sur le modèle BF16. 70 Go de poids ne tiennent pas dans les 40 Go
-# de l'A100 : -ngl 99 met les couches sur GPU, --n-cpu-moe 99 laisse les experts en RAM
-# (calculés par le CPU), comme pour un gros MoE sur petit GPU. --lazy-mode off : table
-# Engram en RAM. --load-mode none : lecture du fichier en une fois au lieu de mmap (avec des
-# experts sur CPU, le mmap depuis le Store réseau chargeait ~1,5 Go/min, 1er essai abandonné).
-# 200 morceaux de 512 tokens suffisent (la valeur usuelle est 100-200).
+# 2. Matrice d'importance sur le modèle BF16, entièrement sur CPU (-ngl 0). Le BF16 (70 Go)
+# ne tient pas dans les 40 Go de l'A100, et le partage GPU + experts en RAM (--n-cpu-moe)
+# fait planter llama-imatrix sur Qwen4 : les tenseurs copiés d'un appareil à l'autre prennent
+# un nom préfixé (« CUDA0#… ») et l'outil les confond (« inconsistent size for CUDA0 »,
+# job 12684939). Sur CPU, aucune copie. Seuls ~3B poids sont actifs par token : le CPU suit.
+# --lazy-mode off : table Engram en RAM. --load-mode none : lecture du fichier en une fois.
+# 100 morceaux de 512 tokens (~51k tokens) : dans la fourchette usuelle (100-200).
 time "$BIN/llama-imatrix" -m "$SRC" -f "$OUTDIR/calib.txt" -o "$OUTDIR/imatrix-squad.gguf" \
-    -c 512 --chunks 200 -ngl 99 --n-cpu-moe 99 --lazy-mode off --load-mode none -t 32
+    -c 512 --chunks 100 -ngl 0 --lazy-mode off --load-mode none -t 32
 
 # 3. Quantification Q4_K_M, avec puis sans imatrix. Le dernier argument est le nombre de threads.
 time "$BIN/llama-quantize" --imatrix "$OUTDIR/imatrix-squad.gguf" "$SRC" \
