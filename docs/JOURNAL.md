@@ -13,10 +13,74 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 | Justifier le modèle d'embedding | fait | bge-small / base / large, qualité contre latence (`slurm/retrieval_models.slurm`) |
 | Comparer les moteurs (vLLM, SGLang, llama.cpp) | fait (A100) | `slurm/llamacpp.slurm`, compilé sur FT3 pour sm75 + sm80 |
 | Quantification INT8, INT4, FP8 | fait | 9B dans llama.cpp : BF16, Q8_0 (INT8), Q4_K_M (INT4) ; pas de checkpoint INT8 officiel pour vLLM |
-| Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12, FT3 n'a que 3.10 : à justifier dans le rapport |
+| Recherche vectorielle GPU (FAISS GPU, cuVS) | FAISS fait ; **cuVS non fait** | `cuvs-cu12` exige Python ≥ 3.12 ; FT3 a en fait un module python/3.14.0 (vu le 17/12, voir plus haut) : faisable dans un venv séparé |
 | Qualité préservée par les optimisations | fait | EM/F1/Recall pour chaque variante ; réponses enregistrées dans `results/answers/` |
 | Comparer des GPU d'architectures différentes | embeddings faits, **llama.cpp en cours** | FT3 a des **T4** (Turing, partition `viz`, 1 GPU et 2 jobs max par utilisateur) : le MoE (22 Go) et le 9B BF16 (18 Go) ne tiennent pas sur 16 Go ; comparaison sur le 9B Q4_K_M et Q8_0 |
 | Bonus : Nsight / roofline | roofline faite ; **Nsight abandonné** | roofline : prefill du MoE à 13 % du pic ; Nsight : vLLM se fige au démarrage sous `nsys launch` (2 essais, voir plus bas) |
+
+## 17 décembre 2026
+
+### Moteur ou modèle ? Séparer les deux écarts (session A)
+
+Le résumé de la phase 2 Qwen3.5 (session B) compare « Qwen3.5 + vLLM » à « Qwen4 + llama.cpp »
+(4,6× de débit à 64 utilisateurs). Cela mélange deux causes. La mesure de la phase 1 du même
+Qwen3.5 sous llama.cpp les sépare (test de charge, prompts de 700 tokens, tok/s, médiane de 3 runs) :
+
+| Utilisateurs | Qwen3.5 / vLLM | Qwen3.5 / llama.cpp | Qwen4 / llama.cpp |
+|---|---|---|---|
+| 1 | 111 | 98 | 73 |
+| 4 | 293 | 170 | 133 |
+| 16 | 634 | 199 | 172 |
+| 64 | 846 | 218 | 188 |
+
+- **À même modèle, vLLM débite ~4× plus que llama.cpp sous charge** : batching continu sur
+  KV cache paginé, noyaux INT4 Marlin pour les experts, CUDA graphs (sans eux, TPOT ×10 : config
+  `eager` de la session B). llama.cpp vise 1 utilisateur : slots fixes, noyaux GGUF moins efficaces
+  en décodage groupé. À 1 utilisateur l'écart est faible (TPOT 7,6 contre 7,0 ms).
+- **À même moteur, Qwen4 n'est que ~14 % sous Qwen3.5.** L'écart des courbes vient surtout du
+  moteur, et Qwen4 n'avait pas le choix : vLLM 0.19.1 ne le prend pas en charge.
+- **L'écart de qualité, lui, vient du modèle** : F1 68,2 (Qwen4) contre 78,8 (Qwen3.5), même moteur.
+- Les deux sessions arrivent aux mêmes conclusions sur deux moteurs (reranker → 1 passage = levier
+  TTFT et qualité ; le MTP gagne à 1 utilisateur et s'effondre sous charge ; prompt court = débit).
+
+### Python 3.14 sur FT3 : le blocage « Python 3.10 » était faux
+
+FT3 fournit `python/3.14.0` derrière `module load spack/system` (vu avec `module spider python`).
+Un venv garde la version de Python qui l'a créé : on ne « met pas à jour » `rag_venv` (3.10), on
+crée un second venv (`slurm/setup_ft_env.sh`, `$LUSTRE/ft_venv` : torch 2.10, transformers
+5.27.1, peft, bitsandbytes). Conséquence : transformers ≥ 5.26 (Qwen4) devient utilisable, et
+cuVS (Python ≥ 3.12) aussi.
+
+Limites de stockage découvertes : Store 500 Go et **300k fichiers** (282k utilisés) ; Lustre
+limité à ~50 Go en pratique (« Disk quota exceeded » à 49 Go) ; disque local NVMe des nœuds
+GPU : 780 Go (`$TMPDIR`, effacé en fin de job).
+
+### Quantification maison de Qwen4 (`slurm/quantize_qwen4.slurm`)
+
+Demande du prof : quantifier nous-mêmes en INT4 au lieu du preset unsloth. Point de départ :
+le GGUF BF16 (112,8 Go : transformer 71,8 + table Engram 41,0). Trois versions Q4_K_M comparées :
+sans imatrix (arrondi naïf), avec **notre imatrix** (400 prompts RAG au format du pipeline, tirés
+de SQuAD *train* : `rag/calib.py`), et le preset unsloth UD-Q4_K_M (leur imatrix + précision
+variable par couche). But : savoir ce que coûte l'INT4, ce qu'apporte une calibration sur notre
+tâche, et maîtriser la chaîne qui servira au modèle fine-tuné (sans preset).
+
+### Fine-tuning LoRA de Qwen4 (`rag/finetune.py`, `slurm/finetune.slurm`)
+
+Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à attention linéaire
+(`linear_attn`) et 10 à attention classique (`self_attn`, 1 sur 4) ; dans chaque bloc un MLP MoE
+(256 experts + 1 expert partagé + routeur) ; la table Engram (couche 2) ; une couche MTP à part.
+
+- **Pas de QLoRA** : les 256 experts d'une couche forment un seul tenseur 3D
+  (`mlp.experts.gate_up_proj`) ; bitsandbytes ne compresse que les couches linéaires, les experts
+  (~90 % des poids) resteraient en BF16. On fait du LoRA sur le modèle BF16 réparti sur 4 A100
+  (FT3 : 12 CPU par GPU au-delà d'un GPU).
+- **Greffes** : `q/k/v/o_proj` (10 blocs classiques) et `in_proj_qkv/out_proj` (30 blocs
+  linéaires) ; experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif
+  16, 1 époque sur 4 000 exemples SQuAD train, perte sur la réponse seulement.
+- **Fusion** directement dans les safetensors (W + (alpha/r)·B·A, seuls les fichiers touchés sont
+  réécrits) : la couche MTP et les noms de tenseurs restent intacts pour le convertisseur GGUF de
+  llama.cpp, qui gère Qwen4 (`conversion/qwen4exp.py`).
+- Toute la chaîne tourne dans un job sur le disque local du nœud (téléchargement ~2 min).
 
 ## 16 décembre 2026
 
