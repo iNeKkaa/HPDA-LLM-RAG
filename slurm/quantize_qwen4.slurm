@@ -43,10 +43,12 @@ python -m rag.calib --out "$OUTDIR/calib.txt" --n 400
 # ne tient pas dans les 40 Go de l'A100, et le partage GPU + experts en RAM (--n-cpu-moe)
 # fait planter llama-imatrix sur Qwen4 : les tenseurs copiés d'un appareil à l'autre prennent
 # un nom préfixé (« CUDA0#… ») et l'outil les confond (« inconsistent size for CUDA0 »,
-# job 12684939). Sur CPU, aucune copie. Seuls ~3B poids sont actifs par token : le CPU suit.
+# job 12684939). Sur CPU, aucune copie. -ngl 0 ne suffit pas : llama.cpp envoie quand même
+# les gros produits matriciels du prompt sur le GPU s'il en voit un (même erreur, job 12685508) ;
+# CUDA_VISIBLE_DEVICES="" lui cache le GPU. Seuls ~3B poids sont actifs par token : le CPU suit.
 # --lazy-mode off : table Engram en RAM. --load-mode none : lecture du fichier en une fois.
 # 100 morceaux de 512 tokens (~51k tokens) : dans la fourchette usuelle (100-200).
-time "$BIN/llama-imatrix" -m "$SRC" -f "$OUTDIR/calib.txt" -o "$OUTDIR/imatrix-squad.gguf" \
+time env CUDA_VISIBLE_DEVICES="" "$BIN/llama-imatrix" -m "$SRC" -f "$OUTDIR/calib.txt" -o "$OUTDIR/imatrix-squad.gguf" \
     -c 512 --chunks 100 -ngl 0 --lazy-mode off --load-mode none -t 32
 
 # 3. Quantification Q4_K_M, avec puis sans imatrix. Le dernier argument est le nombre de threads.
