@@ -317,6 +317,15 @@ l'énoncé, mais ce n'est pas la demande du prof : quantifier **nous-mêmes**, p
 | Preset de comparaison | unsloth UD-Q4_K_M (GGUF) | GPTQ INT4 officiel de Qwen (déjà mesuré) |
 | Outil de quantification maison | `llama-quantize` + `llama-imatrix` | **llm-compressor** (format compressed-tensors, lu par vLLM) |
 | Version naïve / calibrée | Q4_K_M sans / avec imatrix | W4A16 sans calibration (RTN) / **GPTQ** calibré |
+
+**L'équivalent de l'imatrix côté B, c'est la calibration de GPTQ.** Les deux font lire nos 400
+prompts SQuAD au modèle BF16 pour mesurer la taille des entrées de chaque couche. L'imatrix n'en
+garde que la moyenne des carrés par colonne (quels poids pèsent lourd) et l'utilise pour pondérer
+l'arrondi. GPTQ garde la matrice complète X·Xᵀ (comment les entrées varient ensemble) et, après
+avoir arrondi une colonne de poids, **corrige les colonnes suivantes** pour compenser l'erreur.
+Même idée, GPTQ va plus loin. Les deux sont de la calibration (inférence), pas de l'entraînement.
+Utiliser **le même texte de calibration** (`rag/calib.py`) des deux côtés : la comparaison A / B
+reste propre.
 | Fine-tuning | LoRA BF16 sur 4 A100, attention seulement | pareil (`rag/finetune.py` presque réutilisable) |
 
 Point commun : les 256 experts de chaque couche sont fusionnés en un tenseur 3D
