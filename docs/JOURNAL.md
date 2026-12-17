@@ -86,6 +86,22 @@ de SQuAD *train* : `rag/calib.py`), et le preset unsloth UD-Q4_K_M (leur imatrix
 variable par couche). But : savoir ce que coûte l'INT4, ce qu'apporte une calibration sur notre
 tâche, et maîtriser la chaîne qui servira au modèle fine-tuné (sans preset).
 
+Déroulé (job 12686032, 31 min) : copie du BF16 sur le disque local du nœud (11 min), imatrix
+sur CPU (100 passes de 512 tokens, ~11 min, ~97 % des experts vus), deux `llama-quantize`
+(~5 min chacun, 34 396 Mio, 5,12 bits par poids en moyenne).
+
+| Version (195 questions, top-3) | F1 | EM | TTFT p50 | TPOT p50 |
+|---|---|---|---|---|
+| Preset unsloth UD-Q4_K_M | 68,2 | 47,2 | 243 ms | 10,4 ms |
+| Maison avec notre imatrix | **69,8** | **49,2** | 268 ms | 9,7 ms |
+| Maison sans imatrix | 64,5 | 43,6 | 242 ms | 9,3 ms |
+
+- L'imatrix vaut 5,3 points de F1 : c'est elle, plus que le format Q4_K_M, qui fait la qualité
+  de l'INT4. Plus que prévu, vu que l'Engram et ~3 % des experts ne sont pas calibrés.
+- Notre calibration sur la tâche égale ou dépasse un peu le preset générique d'unsloth (+1,6 F1,
+  dans la marge de 195 questions).
+- Vitesse identique (mêmes format et taille) : les écarts de latence sont du bruit entre jobs.
+
 ### Fine-tuning LoRA de Qwen4 (`rag/finetune.py`, `slurm/finetune.slurm`)
 
 Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à attention linéaire

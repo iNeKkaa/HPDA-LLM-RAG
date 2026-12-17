@@ -53,7 +53,7 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Reranker | N candidats reclassés, top 3 ou top 1 gardés ; bge, MiniLM, Qwen3 0.6B/4B | fait : MiniLM sur 20 candidats, F1 78,5 → 81,2 pour +13 ms ; Qwen3 aussi précis mais 124-495 ms ; top 1 en phase 2 |
 | Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | fait (session B) : décodage −35 % sur du vrai RAG, TTFT +10 ms |
 | **Phase 2 : 3 configs par modèle** | pro-TTFT, pro-TPOT, mid pour Qwen4 (A) et Qwen3.5 (B), puis charge et profilage | fait : reranker → 1 passage = meilleur levier, le MTP s'effondre sous charge (voir plus bas) |
-| **Quantification maison** (demande du prof) | Qwen4 en Q4_K_M à partir du BF16, avec et sans notre imatrix SQuAD, contre le preset unsloth | **en cours** (Antoine), voir Phase 3 |
+| **Quantification maison** (demande du prof) | Qwen4 en Q4_K_M à partir du BF16, avec et sans notre imatrix SQuAD, contre le preset unsloth | **fait** : notre imatrix 69,8 F1, sans imatrix 64,5, unsloth 68,2 (voir Phase 3) |
 | **Fine-tuning LoRA** (demande du prof) | Qwen4 sur SQuAD train, fusion, puis notre INT4 | **en cours** (Antoine), voir Phase 3 |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
@@ -268,20 +268,36 @@ une table Engram (n-grammes, 41 Go en BF16) ; une couche MTP. Total BF16 : 113 G
 ### Quantification maison (`slurm/quantize_qwen4.slurm`, puis `slurm/run_qwen4_quant.sh`)
 
 Quantification **après entraînement** (aucun poids n'apprend) : le BF16 est arrondi en
-Q4_K_M par `llama-quantize`. Trois versions mesurées avec la config de référence :
+Q4_K_M par `llama-quantize`. Trois versions mesurées avec la config de référence
+(195 questions SQuAD *validation*, top-3, mode `PIPELINE_ONLY`) :
 
-| Version | Ce qu'elle isole | Taille | État |
-|---|---|---|---|
-| Preset unsloth UD-Q4_K_M | leur imatrix + précision variable par couche | 35,2 Go | remesuré dans la même série |
-| Maison, **avec notre imatrix** | calibration sur notre tâche : 400 prompts RAG de SQuAD *train* (`rag/calib.py`) | 36,1 Go | fichier fait, mesure en file |
-| Maison, sans imatrix | arrondi naïf | ~36 Go | fichier fait, mesure en file |
+| Version | Ce qu'elle isole | Taille | F1 | EM | TTFT p50 | TPOT p50 |
+|---|---|---|---|---|---|---|
+| Preset unsloth UD-Q4_K_M | leur imatrix + précision variable par couche | 35,2 Go | 68,2 | 47,2 | 243 ms | 10,4 ms |
+| Maison, **avec notre imatrix** | calibration sur notre tâche : 400 prompts RAG de SQuAD *train* (`rag/calib.py`) | 36,1 Go | **69,8** | **49,2** | 268 ms | 9,7 ms |
+| Maison, sans imatrix | arrondi naïf | 36,1 Go | 64,5 | 43,6 | 242 ms | 9,3 ms |
+
+**Ce que ça montre.**
+- L'arrondi naïf coûte cher : **-5,3 points de F1** par rapport à la même quantification
+  calibrée. Sans imatrix, chaque bloc de 32 poids est arrondi comme si tous comptaient
+  autant ; les poids qui reçoivent les grosses entrées sont abîmés autant que les autres.
+- Notre calibration, faite sur notre propre tâche, fait un peu mieux que le preset unsloth
+  (+1,6 F1, +2 EM), qui est calibré sur du texte générique. Sur 195 questions, cet écart
+  représente quelques réponses : on le lit comme « au moins aussi bon », pas comme une victoire
+  nette. L'écart avec l'arrondi naïf, lui, est trois fois plus grand.
+- La vitesse ne dépend pas de la calibration : les deux fichiers maison ont le même format et
+  la même taille à quelques octets près. Les écarts de TTFT/TPOT (±25 ms, ±1 ms) viennent des
+  conditions de chaque job (nœud, charge), pas du fichier.
+- Le rappel@3 est le même partout (87,2 %) : seule la génération change, la recherche non.
+- Conséquence pour la suite : le modèle fine-tuné sera quantifié avec notre imatrix.
 
 - L'imatrix mesure, en faisant lire des exemples au modèle BF16, quels poids reçoivent les
   entrées les plus fortes ; l'arrondi protège ensuite ces poids-là. C'est de l'inférence, pas
   un entraînement.
 - Sur Qwen4, la calibration ne couvre qu'une partie du modèle : ~97 % des experts ont été
   activés par nos prompts, et la table Engram (une table qu'on lit, sans produit matriciel)
-  n'a pas d'imatrix. L'écart avec / sans imatrix devrait donc être petit.
+  n'a pas d'imatrix. On s'attendait donc à un petit écart ; il est en fait de 5 points (voir
+  plus haut) : ce qui est calibré (attention, experts actifs) pèse le plus dans la réponse.
 - Trois problèmes réglés, documentés dans le script : chargement par `mmap` trop lent depuis le
   Store (→ `--load-mode none`, puis copie du BF16 sur le disque local du nœud) ; `llama-imatrix`
   plante quand les experts restent en RAM et le reste va sur GPU (tenseurs copiés renommés
