@@ -7,8 +7,8 @@ seules A et B apprennent (quelques millions de paramètres). C'est LoRA.
 Pourquoi pas QLoRA (modèle chargé en 4 bits) : dans Qwen4, les 256 experts de chaque couche
 sont stockés en un seul tenseur 3D (mlp.experts.gate_up_proj), pas en couches linéaires.
 bitsandbytes ne compresse que les couches linéaires : les experts (~90 % des poids)
-resteraient en BF16 et le gain serait nul. On charge donc tout en BF16 sur plusieurs A100
-(device_map="auto"), la table Engram (41 Go) restant en RAM CPU.
+resteraient en BF16 et le gain serait nul. On charge donc les couches en BF16 sur 2 A100
+(~34 Gio chacune, voir device_map_2gpu) et la table Engram (41 Go) en RAM CPU.
 
 Où on greffe (les noms viennent de model.safetensors.index.json) :
 - self_attn.{q,k,v,o}_proj : les 10 couches d'attention classique (1 couche sur 4) ;
@@ -19,6 +19,8 @@ Les experts, le routeur, l'Engram et la couche MTP restent gelés : le fine-tuni
 Données : split train de SQuAD, au format exact du pipeline (rag/prompt.py, mode « thinking »
 désactivé), avec le bon passage mélangé à 2 passages au hasard (comme un top-3 FAISS).
 La perte n'est calculée que sur la réponse : le modèle n'apprend pas à recopier le prompt.
+On ne calcule d'ailleurs les logits (scores sur les 248 320 mots du vocabulaire) que pour les
+positions de la réponse : sur tout le prompt, ils prendraient ~2,5 Go sur le dernier GPU.
 
 Utilisation :
   python -m rag.finetune train --model <dossier HF> --out <dossier adaptateur>
@@ -32,7 +34,7 @@ import time
 import torch
 from datasets import load_dataset
 from peft import LoraConfig, get_peft_model
-from transformers import AutoModelForImageTextToText, AutoTokenizer
+from transformers import AutoConfig, AutoModelForImageTextToText, AutoTokenizer
 
 from rag.prompt import build_messages
 
@@ -43,7 +45,7 @@ TARGETS = (r"^(?!mtp\.).*layers\.\d+\."
 
 
 def build_examples(tok, n, k=3, seed=0):
-    """Exemples tokenisés : input_ids et labels (-100 = token ignoré par la perte)."""
+    """Exemples tokenisés : (input_ids, nombre de tokens de la réponse, à la fin)."""
     train = load_dataset("rajpurkar/squad", split="train")
     contexts = sorted(set(train["context"]))
     rng = random.Random(seed)
@@ -59,7 +61,7 @@ def build_examples(tok, n, k=3, seed=0):
         answer = ex["answers"]["text"][0] + tok.eos_token
         p_ids = tok(prompt, add_special_tokens=False)["input_ids"]
         a_ids = tok(answer, add_special_tokens=False)["input_ids"]
-        examples.append((p_ids + a_ids, [-100] * len(p_ids) + a_ids))
+        examples.append((p_ids + a_ids, len(a_ids)))
     return examples
 
 
@@ -69,12 +71,35 @@ def load_tokenizer(model_dir):
     return AutoTokenizer.from_pretrained(f"{model_dir}/tokenizer-compat")
 
 
+def device_map_2gpu(model_dir):
+    """Placement explicite : couches 0-19 sur le GPU 0, 20-39 sur le GPU 1, table Engram en RAM.
+
+    Les clés sont des préfixes de noms de poids ; transformers applique la dernière qui
+    correspond, d'où l'ordre : tout sur CPU par défaut (encodeur d'images, couche MTP : inutiles
+    à l'entraînement), puis le modèle de langue sur GPU, puis l'Engram renvoyée en RAM.
+    accelerate déplace les activations d'un appareil à l'autre entre les couches."""
+    cfg = AutoConfig.from_pretrained(model_dir).text_config
+    n = cfg.num_hidden_layers
+    lm = "model.language_model"
+    dm = {"": "cpu", lm: 0, "lm_head": 1, f"{lm}.norm": 1}
+    dm.update({f"{lm}.layers.{i}": int(i >= n // 2) for i in range(n)})
+    for i in cfg.ple_layer_ids:  # couche(s) qui portent la table Engram : [2] pour Qwen4
+        dm[f"{lm}.layers.{i}.ple.ple_embedding"] = "cpu"
+    return dm
+
+
 def train(args):
     tok = load_tokenizer(args.model)
     model = AutoModelForImageTextToText.from_pretrained(
-        args.model, dtype=torch.bfloat16, device_map="auto",
-        max_memory={**{i: f"{args.gpu_mem}GiB" for i in range(torch.cuda.device_count())},
-                    "cpu": "200GiB"})
+        args.model, dtype=torch.bfloat16, device_map=device_map_2gpu(args.model))
+    # Garde-fou : si les noms ne correspondaient pas, tout serait resté sur CPU (très lent)
+    on_gpu = sum(p.numel() for p in model.parameters() if p.device.type == "cuda")
+    total = sum(p.numel() for p in model.parameters())
+    print(f"Poids sur GPU : {on_gpu / 1e9:.1f} G sur {total / 1e9:.1f} G", flush=True)
+    for i in range(torch.cuda.device_count()):
+        print(f"GPU {i} : {torch.cuda.memory_allocated(i) / 2**30:.1f} Gio", flush=True)
+    if on_gpu < 0.5 * total:
+        raise SystemExit("Moins de la moitié des poids sur GPU : vérifier device_map_2gpu")
     model.config.use_cache = False
     model.gradient_checkpointing_enable()  # recalcule les activations au lieu de les garder
     model.enable_input_require_grads()      # nécessaire avec le checkpointing et des poids gelés
@@ -96,12 +121,15 @@ def train(args):
     device = model.get_input_embeddings().weight.device
     model.train()
     t0, running = time.time(), 0.0
-    for i, (ids, labels) in enumerate(examples):
-        ids = torch.tensor([ids[:args.max_len]], device=device)
-        labels = torch.tensor([labels[:args.max_len]], device=device)
+    for i, (ids, n_ans) in enumerate(examples):
+        ids = torch.tensor([ids[-args.max_len:]], device=device)
         # Un exemple à la fois (pas de padding) ; on accumule les gradients sur `accum`
         # exemples avant chaque mise à jour : batch effectif = accum.
-        loss = model(input_ids=ids, labels=labels).loss / args.accum
+        # Logits des n_ans + 1 dernières positions seulement : la position p prédit le token
+        # p + 1, donc les n_ans premières de ces positions prédisent les tokens de la réponse.
+        logits = model(input_ids=ids, logits_to_keep=n_ans + 1).logits[0, :-1]
+        target = ids[0, -n_ans:].to(logits.device)
+        loss = torch.nn.functional.cross_entropy(logits.float(), target) / args.accum
         loss.backward()
         running += loss.item()
         if (i + 1) % args.accum == 0 or i + 1 == len(examples):
@@ -174,7 +202,6 @@ def main():
     p.add_argument("--lr", type=float, default=2e-4)
     p.add_argument("--accum", type=int, default=16, help="batch effectif")
     p.add_argument("--max-len", type=int, default=1024)
-    p.add_argument("--gpu-mem", type=int, default=36, help="Gio de poids par GPU (A100 40 Go)")
     args = p.parse_args()
     train(args) if args.mode == "train" else merge(args)
 
