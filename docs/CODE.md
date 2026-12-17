@@ -48,7 +48,13 @@ on veut chronométrer chaque étape nous-mêmes.
 | `rag/gpu_gaps.py` | décomposition du TTFT (Nsight Systems) | calcul GPU, GPU en attente du CPU, temps hors GPU, requête par requête |
 | `rag/ttft_table.py` | synthèse orientée TTFT | TTFT perçu = embedding + recherche + reranker + TTFT du LLM ; speedup contre la baseline |
 | `rag/configs.py` | phase 2 : choix des 3 configs d'un modèle | même règle pour Qwen4 et Qwen3.5 : meilleur TTFT perçu / TPOT / bout en bout, F1 au plus 3 points sous la référence |
-| `slurm/run_qwen4_configs.sh` | phase 2, Qwen4 : série 1 | un réglage llama.cpp ou pipeline à la fois par rapport à la référence |
+| `slurm/run_qwen4_configs.sh` | phase 2, Qwen4 : séries 1 à 4 | un réglage llama.cpp ou pipeline à la fois, puis combinaisons et test de charge des 3 configs |
+| `rag/calib.py` | texte de calibration de l'imatrix | 400 prompts RAG au format du pipeline, tirés de SQuAD *train* (jamais les questions du test) |
+| `slurm/quantize_qwen4.slurm` | quantification maison de Qwen4 | imatrix sur CPU (GPU caché), puis `llama-quantize` Q4_K_M avec et sans imatrix ; BF16 copié sur le disque local |
+| `slurm/run_qwen4_quant.sh` | mesure des 3 Q4_K_M de Qwen4 | preset unsloth, maison avec et sans imatrix, même config de référence |
+| `rag/finetune.py` | fine-tuning LoRA de Qwen4 et fusion | LoRA sur l'attention (les experts fusionnés en un tenseur 3D empêchent le QLoRA) ; fusion W + (alpha/r)·B·A directement dans les safetensors |
+| `slurm/finetune.slurm` | chaîne complète du fine-tuning | téléchargement, LoRA sur 4 A100, fusion, GGUF, notre INT4, sur le disque local du nœud |
+| `slurm/setup_ft_env.sh` | venv de fine-tuning | Python 3.14 (module FT3) pour transformers ≥ 5.26 |
 | `slurm/*.slurm` | une expérience = un job | le job lance le serveur, attend `/health`, lance le client, arrête le serveur |
 
 Règles de mesure codées partout : `torch.cuda.synchronize()` avant de lire l'horloge,

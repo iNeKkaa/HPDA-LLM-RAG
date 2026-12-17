@@ -51,6 +51,8 @@ rag/gpu_gaps.py       décomposition du TTFT à partir d'une trace Nsight System
 rag/ttft_table.py     tableau de synthèse orienté TTFT : python -m rag.ttft_table
 rag/configs.py        phase 2 : choix des configs pro-TTFT / pro-TPOT / mid d'un modèle
 rag/figures.py        figures du rapport (docs/figures/) : python -m rag.figures
+rag/calib.py          texte de calibration de l'imatrix (quantification maison)
+rag/finetune.py       fine-tuning LoRA de Qwen4 (train) et fusion dans les safetensors (merge)
 slurm/                scripts FT3 (installation, jobs)
 results/              résultats bruts (JSONL, JSON de vllm bench)
 logs/                 sorties des jobs SLURM gardées comme preuves
