@@ -23,7 +23,7 @@
 #   sbatch slurm/finetune.slurm                      # entraînement complet (4000 exemples)
 #SBATCH --job-name=q4-lora
 #SBATCH --gres=gpu:a100:2
-#SBATCH --cpus-per-task=24  # règle FT3 : 12 CPU par GPU quand on en demande plusieurs
+#SBATCH --cpus-per-task=64  # règle FT3 : 32 CPU par GPU jusqu’à 2 GPU (12 par GPU à partir de 4)
 #SBATCH --mem=200G
 #SBATCH --time=06:00:00
 #SBATCH --output=logs/finetune_%j.out
@@ -68,7 +68,7 @@ module load python/3.10.8 gcc/12.3.0 cuda/12.8.0
 IMAT="$STORE/gguf/maison/imatrix-squad.gguf"
 QARGS=""; [ -f "$IMAT" ] && QARGS="--imatrix $IMAT"
 time "$STORE/llama.cpp/build/bin/llama-quantize" $QARGS \
-    "$GGUF_BF16" "$TMPDIR/q4.gguf" Q4_K_M 24
+    "$GGUF_BF16" "$TMPDIR/q4.gguf" Q4_K_M 64
 
 # 6. On garde le GGUF INT4 de l'entraînement complet seulement
 if [ "$N" -ge 1000 ]; then
