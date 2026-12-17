@@ -38,9 +38,11 @@ python -m rag.calib --out "$OUTDIR/calib.txt" --n 400
 # 2. Matrice d'importance sur le modèle BF16. 70 Go de poids ne tiennent pas dans les 40 Go
 # de l'A100 : -ngl 99 met les couches sur GPU, --n-cpu-moe 99 laisse les experts en RAM
 # (calculés par le CPU), comme pour un gros MoE sur petit GPU. --lazy-mode off : table
-# Engram en RAM. 200 morceaux de 512 tokens suffisent (la valeur usuelle est 100-200).
+# Engram en RAM. --load-mode none : lecture du fichier en une fois au lieu de mmap (avec des
+# experts sur CPU, le mmap depuis le Store réseau chargeait ~1,5 Go/min, 1er essai abandonné).
+# 200 morceaux de 512 tokens suffisent (la valeur usuelle est 100-200).
 time "$BIN/llama-imatrix" -m "$SRC" -f "$OUTDIR/calib.txt" -o "$OUTDIR/imatrix-squad.gguf" \
-    -c 512 --chunks 200 -ngl 99 --n-cpu-moe 99 --lazy-mode off -t 32
+    -c 512 --chunks 200 -ngl 99 --n-cpu-moe 99 --lazy-mode off --load-mode none -t 32
 
 # 3. Quantification Q4_K_M, avec puis sans imatrix. Le dernier argument est le nombre de threads.
 time "$BIN/llama-quantize" --imatrix "$OUTDIR/imatrix-squad.gguf" "$SRC" \
