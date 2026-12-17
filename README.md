@@ -303,46 +303,53 @@ Q4_K_M par `llama-quantize`. Trois versions mesurées avec la config de référe
 - État : essai sur 32 exemples (`sbatch --export=ALL,N=32 slurm/finetune.slurm`) en file ;
   les nœuds à 4 GPU sont rares (démarrage estimé le 17/12 au soir).
 
-### Tâches B, phase 3 : Qwen3.5 (Nathan), marche à suivre
+### Tâches B, phase 3 : Qwen3.5-35B-A3B (Nathan), marche à suivre
 
-**Ce que B a déjà fait (étape 5)** : comparaison de formats **téléchargés** (BF16, FP8, GPTQ et
-AWQ INT4) : l'INT4 ne coûte rien en F1 sur le MoE. C'est utile (piste INT8/INT4/FP8 de l'énoncé),
-mais ce n'est pas la demande du prof : quantifier **nous-mêmes**, puis fine-tuner.
+**Ce que B a déjà fait (étape 5)** : comparaison de formats **téléchargés** de Qwen3.5-35B-A3B
+(BF16, FP8 et GPTQ INT4 officiels de Qwen, AWQ INT4 de QuantTrio ; W8A8 de RedHatAI planté au
+démarrage) : l'INT4 ne coûte rien en F1 sur le MoE. Utile pour la piste INT8/INT4/FP8 de
+l'énoncé, mais ce n'est pas la demande du prof : quantifier **nous-mêmes**, puis fine-tuner.
 
-**Ce qui diffère de Qwen4 côté B** :
-- moteur vLLM, donc quantification au format **compressed-tensors** avec **llm-compressor**
-  (GPTQ W4A16), pas GGUF / llama.cpp ;
-- **Qwen3.5-35B-A3B a le même blocage que Qwen4** : ses 256 experts sont fusionnés en un tenseur 3D
-  (`mlp.experts.gate_up_proj`), que GPTQ (llm-compressor) et QLoRA (bitsandbytes) ne savent pas
-  traiter couche par couche ;
-- **Qwen3.5-9B (dense) n'a pas ce problème** : MLP classique (`gate_proj`, `up_proj`,
-  `down_proj`), donc GPTQ et QLoRA standards. Il est déjà en cache sur FT3. → **Faire la phase 3
-  de B sur Qwen3.5-9B** : ça donne en plus la comparaison dense (outils standards) contre MoE
-  (outils à contourner) pour le rapport.
+**Même démarche que A (Qwen4), outils de l'écosystème vLLM** :
 
-**Étapes** (fichiers à créer dans les noms de B, résultats dans `results/quant_qwen35.jsonl` et
-`results/finetune_qwen35.jsonl`) :
-1. **Environnement** : un venv séparé, pour ne pas casser vLLM dans `rag_venv` (même raison que
-   `slurm/setup_ft_env.sh`) : `torch`, `transformers`, `llmcompressor`, `peft`, `bitsandbytes`,
-   `datasets`. Si `llmcompressor` ne s'installe pas en Python 3.14, créer ce venv avec
-   `module load python/3.10.8`.
-2. **Quantification maison** (llm-compressor, 1 A100) sur `Qwen/Qwen3.5-9B` BF16 :
-   - **sans calibration** : `QuantizationModifier(scheme="W4A16", targets="Linear",
-     ignore=["lm_head"])` (arrondi naïf, équivalent de notre « sans imatrix ») ;
-   - **avec calibration** : `GPTQModifier` même schéma, calibré sur notre texte
-     (`python -m rag.calib --out calib.txt --n 400`, SQuAD *train*) ;
-   - ne pas quantifier la couche MTP ni l'encodeur d'images (`ignore`), garder `lm_head` en BF16.
-3. **Mesure** avec `slurm/vllm.slurm` (`MODEL=<dossier quantifié>`, config de référence k = 3, puis
-   les 3 configs finales), contre le 9B **BF16** (référence de qualité). Même lecture que pour
-   Qwen4 : ce que coûte l'INT4 naïf, ce qu'apporte la calibration.
-4. **Fine-tuning** : `rag/finetune.py` sert de modèle (même format de prompt, perte sur la
-   réponse, SQuAD *train*, évaluation sur *validation*). Sur le 9B, **QLoRA fonctionne** (couches
-   linéaires) : 1 A100 suffit. Greffes possibles sur toutes les projections (attention + MLP).
-5. **Service du modèle fine-tuné**, deux façons à comparer : adaptateur LoRA chargé par vLLM
-   (`--enable-lora --lora-modules squad=<adaptateur>`, pas de fusion) contre modèle fusionné puis
-   quantifié avec l'étape 2. Ce qu'on mesure : F1 avant / après, le gain survit-il à l'INT4,
-   et ce que coûte un adaptateur LoRA à la volée en TTFT et TPOT.
-6. Journal + `git pull --rebase` avant de pousser, comme d'habitude.
+| | A : Qwen4 sur llama.cpp | B : Qwen3.5-35B-A3B sur vLLM |
+|---|---|---|
+| Preset de comparaison | unsloth UD-Q4_K_M (GGUF) | GPTQ INT4 officiel de Qwen (déjà mesuré) |
+| Outil de quantification maison | `llama-quantize` + `llama-imatrix` | **llm-compressor** (format compressed-tensors, lu par vLLM) |
+| Version naïve / calibrée | Q4_K_M sans / avec imatrix | W4A16 sans calibration (RTN) / **GPTQ** calibré |
+| Fine-tuning | LoRA BF16 sur 4 A100, attention seulement | pareil (`rag/finetune.py` presque réutilisable) |
+
+Point commun : les 256 experts de chaque couche sont fusionnés en un tenseur 3D
+(`mlp.experts.gate_up_proj`), donc **pas de QLoRA** (bitsandbytes ne traite que les couches
+linéaires). llm-compressor, lui, devrait savoir quantifier ces experts : le checkpoint W8A8 de
+RedHatAI (auteurs de llm-compressor) en est issu. À confirmer au premier essai.
+
+**Étapes** (résultats dans `results/quant_qwen35.jsonl` et `results/finetune_qwen35.jsonl`) :
+1. **Environnement** : venv séparé pour ne pas casser vLLM dans `rag_venv` (même raison que
+   `slurm/setup_ft_env.sh`) : `torch`, `transformers`, `llmcompressor`, `peft`, `datasets`.
+   Si `llmcompressor` ne s'installe pas en Python 3.14, créer ce venv avec `module load python/3.10.8`.
+2. **Quantification maison** de `Qwen/Qwen3.5-35B-A3B` (BF16, déjà en cache) avec llm-compressor,
+   1 A100 (le modèle est traité couche par couche, le reste attend en RAM : `--mem` ≥ 160G) :
+   - **sans calibration** : `QuantizationModifier(scheme="W4A16", targets="Linear", ignore=[...])` ;
+   - **calibrée** : `GPTQModifier`, même schéma, sur notre texte
+     (`python -m rag.calib --out calib.txt --n 400`, SQuAD *train*, jamais les questions du test) ;
+   - `ignore` : `lm_head`, le routeur (`mlp.gate`), la couche MTP et l'encodeur d'images ;
+   - vérifier dans le log que **tous les experts** reçoivent des tokens de calibration (sur Qwen4,
+     ~97 % seulement l'ont été : à comparer).
+3. **Mesure** avec `slurm/vllm.slurm` (`MODEL=<dossier quantifié>`) : config de référence (k = 3),
+   puis les 3 configs finales ; comparaison au GPTQ officiel et au BF16 (déjà mesurés à l'étape 5).
+4. **Fine-tuning LoRA** : partir de `rag/finetune.py` (même prompt, perte sur la réponse seulement,
+   SQuAD *train* ; évaluation sur *validation*). Adapter `TARGETS` aux noms des couches d'attention
+   de Qwen3.5 (lire `model.safetensors.index.json`). BF16 = 70 Go : plusieurs A100
+   (`--gres=gpu:a100:N`, **12 CPU par GPU** au-delà d'un GPU). Les nœuds à 4 GPU sont rares :
+   **se coordonner avec A** pour ne pas les demander en même temps.
+5. **Fusion** (`python -m rag.finetune merge`), puis quantification du modèle fusionné avec
+   l'étape 2 (calibrée) et mesure : F1 avant / après, et le gain survit-il à l'INT4.
+   En option : l'adaptateur LoRA servi à la volée par vLLM (`--enable-lora`), si vLLM le permet
+   pour ce modèle, pour mesurer ce que coûte un adaptateur non fusionné en TTFT et TPOT.
+6. **Plan B** si llm-compressor ou LoRA coince sur les experts fusionnés : même démarche sur
+   **Qwen3.5-9B** (dense, MLP classique, déjà en cache), où GPTQ et QLoRA sont standards.
+7. Journal + `git pull --rebase` avant de pousser, comme d'habitude.
 
 **Limites de stockage sur FT3** : Store 500 Go et 300 000 fichiers ; Lustre ~50 Go en pratique ;
 disque local des nœuds GPU 780 Go, effacé à la fin du job.
