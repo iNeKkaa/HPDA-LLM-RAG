@@ -13,5 +13,5 @@ python -m venv "$LUSTRE/quant_venv"
 source "$LUSTRE/quant_venv/bin/activate"
 python -m pip install --upgrade pip
 python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install llmcompressor==0.14.0.1 datasets accelerate
+python -m pip install llmcompressor==0.14.0.1 datasets accelerate peft
 python -c "import torch, transformers, compressed_tensors, llmcompressor; print('OK:', torch.__version__, transformers.__version__, compressed_tensors.__version__, llmcompressor.__version__)"
