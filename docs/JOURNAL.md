@@ -126,6 +126,13 @@ Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à at
   de Qwen4) : l'Engram n'apparaît pas dans la répartition, les autres poids de sa couche sont
   placés un par un ; la couche envoie elle-même les numéros de mots à la table en RAM. Les noms
   sont lus sur un squelette du modèle (device "meta"), plus de numéro de couche écrit à la main.
+- Troisième test (job 12709310, 18/12 après-midi) : chargement OK (GPU 0 : 32,7 Gio, GPU 1 :
+  32,6 Gio ; 35 G de paramètres sur GPU sur 56 G, le reste = Engram + vision en RAM), 11,3 M
+  paramètres entraînés (0,02 %), entraînement + fusion (100 matrices) + conversion GGUF OK.
+  Échec à la toute fin : `module purge` garde `spack/system`, les modules de llama.cpp
+  (arborescence `cesga/2020`) ne se chargeaient plus. Corrigé (`module load cesga/2020 ...`).
+- Vrai run lancé sur 1 000 exemples au lieu de 4 000 : ~5 s par exemple, 4 000 dépasseraient
+  la limite de 6 h et le gel du 18/12.
 - **Greffes** : `q/k/v/o_proj` (10 blocs classiques) et `in_proj_qkv/out_proj` (30 blocs
   linéaires) ; experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif
   16, 1 époque sur 4 000 exemples SQuAD train, perte sur la réponse seulement.

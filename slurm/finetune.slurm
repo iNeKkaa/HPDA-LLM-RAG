@@ -64,7 +64,9 @@ time python "$STORE/llama.cpp/convert_hf_to_gguf.py" \
 
 # 5. Quantification avec notre imatrix (binaires llama.cpp : leur environnement de modules)
 module purge
-module load python/3.10.8 gcc/12.3.0 cuda/12.8.0
+# purge garde spack/system (module « collant ») : on revient explicitement sur l'arborescence
+# cesga/2020, sinon gcc/12.3.0 et cuda/12.8.0 sont introuvables (échec du job 12709310)
+module load cesga/2020 python/3.10.8 gcc/12.3.0 cuda/12.8.0
 # (si l'imatrix n'est pas encore prête, l'essai rapide quantifie sans : il ne teste que la chaîne)
 IMAT="$STORE/gguf/maison/imatrix-squad.gguf"
 QARGS=""; [ -f "$IMAT" ] && QARGS="--imatrix $IMAT"
