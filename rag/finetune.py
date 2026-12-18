@@ -74,19 +74,32 @@ def load_tokenizer(model_dir):
 def device_map_2gpu(model_dir):
     """Placement explicite : couches 0-19 sur le GPU 0, 20-39 sur le GPU 1, table Engram en RAM.
 
-    Les clés sont des préfixes de noms de poids ; transformers applique la dernière qui
-    correspond, d'où l'ordre : tout sur CPU par défaut (encodeur d'images, couche MTP : inutiles
-    à l'entraînement), puis le modèle de langue sur GPU, puis l'Engram renvoyée en RAM.
-    accelerate déplace les activations d'un appareil à l'autre entre les couches."""
-    cfg = AutoConfig.from_pretrained(model_dir).text_config
-    n = cfg.num_hidden_layers
-    lm = "model.language_model"
-    dm = {"": "cpu", lm: 0, "lm_head": 1, f"{lm}.norm": 1}
-    dm.update({f"{lm}.layers.{i}": int(i >= n // 2) for i in range(n)})
-    # Couche(s) qui portent la table Engram. Attention : ple_layer_ids compte les couches à
-    # partir de 1 (la couche d'indice 2 y est notée 3), d'où le « - 1 ».
-    for i in cfg.ple_layer_ids:
-        dm[f"{lm}.layers.{i - 1}.ple.ple_embedding"] = "cpu"
+    On fait comme transformers en mode "auto" pour Qwen4 (_no_placement_params) : la table
+    Engram n'apparaît pas du tout dans la répartition. Elle est alors chargée en RAM et y reste ;
+    la couche qui la porte y envoie les numéros de mots et récupère le résultat (code de Qwen4).
+    Il ne faut surtout pas l'écrire "cpu" : pour accelerate, "cpu" veut dire « stockée en RAM
+    mais calculée sur GPU », il remplace alors le poids par une coquille vide (device "meta")
+    et le bloc parent, placé sur GPU, plante en voulant la copier.
+    Pour la couche qui porte l'Engram, on place donc ses autres poids un par un.
+    L'encodeur d'images n'est pas placé non plus : il reste en RAM et ne sert pas (texte seul)."""
+    import itertools
+    # Squelette du modèle sur le device "meta" : on lit les noms des poids sans rien charger
+    with torch.device("meta"):
+        skeleton = AutoModelForImageTextToText.from_config(AutoConfig.from_pretrained(model_dir))
+    lm = skeleton.model.language_model
+    n = len(lm.layers)
+    dm = {"lm_head": 1}
+    for name, _ in lm.named_children():  # plongements, norme finale, etc.
+        if name != "layers":
+            dm[f"model.language_model.{name}"] = 1 if name == "norm" else 0
+    for i, layer in enumerate(lm.layers):
+        prefix, gpu = f"model.language_model.layers.{i}", int(i >= n // 2)
+        if layer.ple is None:
+            dm[prefix] = gpu
+            continue
+        for pname, _ in itertools.chain(layer.named_parameters(), layer.named_buffers()):
+            if not pname.endswith("ple_embedding.ngram_embedding.weight"):
+                dm[f"{prefix}.{pname}"] = gpu
     return dm
 
 
