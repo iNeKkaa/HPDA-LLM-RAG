@@ -83,8 +83,10 @@ def device_map_2gpu(model_dir):
     lm = "model.language_model"
     dm = {"": "cpu", lm: 0, "lm_head": 1, f"{lm}.norm": 1}
     dm.update({f"{lm}.layers.{i}": int(i >= n // 2) for i in range(n)})
-    for i in cfg.ple_layer_ids:  # couche(s) qui portent la table Engram : [2] pour Qwen4
-        dm[f"{lm}.layers.{i}.ple.ple_embedding"] = "cpu"
+    # Couche(s) qui portent la table Engram. Attention : ple_layer_ids compte les couches à
+    # partir de 1 (la couche d'indice 2 y est notée 3), d'où le « - 1 ».
+    for i in cfg.ple_layer_ids:
+        dm[f"{lm}.layers.{i - 1}.ple.ple_embedding"] = "cpu"
     return dm
 
 
