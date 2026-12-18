@@ -1,0 +1,34 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12687249. Previous errors about TMPDIR can be discarded
+Nœud : c210-4 | Job : 12687249 | Mode : rtn | Sortie : /mnt/netapp2/Store_uni//home/ulc/cursos/curso370/qwen35_maison/rtn-nocal | Thu Dec 17 05:09:03 PM CET 2026
+Thu Dec 17 17:09:03 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-PCIE-40GB          On  |   00000000:17:00.0 Off |                    0 |
+| N/A   43C    P0             38W /  250W |       0MiB /  40960MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Chargement de Qwen/Qwen3.5-35B-A3B (BF16, offload CPU + linéarisation MoE)...
+2026-12-17T17:15:31.2059 | linearize_moe | WARNING - MoE is being linearized after loading in order to support efficient calibration of experts. However, this may be inefficient if the model checkpoint is already linearized (2D -> 3D -> 2D). Consider registering a load converter for faster load times. See https://docs.vllm.ai/projects/llm-compressor/en/latest/developer-tutorials/add-moe-support
+2026-12-17T17:26:02.1468 | __init__ | WARNING - Disabling tokenizer parallelism due to threading conflict between FastTokenizer and Datasets. Set TOKENIZERS_PARALLELISM=false to suppress this warning.
+2026-12-17T17:26:02.1825 | reset | INFO - Compression lifecycle reset
+2026-12-17T17:26:02.8505 | norm_calibration_context | INFO - Found 101 offset-norm modules to convert
+2026-12-17T17:26:03.4651 | from_modifiers | INFO - Creating recipe from modifiers
+2026-12-17T17:26:13.1018 | initialize | INFO - Compression lifecycle initialized for 1 modifiers
+2026-12-17T17:26:13.1020 | IndependentPipeline | INFO - Inferred `DataFreePipeline` for `QuantizationModifier`
+2026-12-17T17:26:53.6030 | norm_calibration_context | INFO - Restoring 101 norm modules to offset convention
+2026-12-17T17:26:53.7720 | finalize | INFO - Compression lifecycle finalized for 1 modifiers
+2026-12-17T17:29:25.0885 | modify_text_config | WARNING - Failed to find ['tie_word_embeddings'] key in original config. Please set ['tie_word_embeddings'] to False
+2026-12-17T17:29:25.0889 | resave_config | WARNING - Failed to modify config. Keeping the transformers-serialized config.
