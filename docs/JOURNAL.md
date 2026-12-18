@@ -115,6 +115,10 @@ Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à at
   jusqu'à 2 GPU, 12 par GPU à partir de 4). D'abord prévu sur 4 A100, mais seuls deux nœuds en ont autant (démarrage estimé à 22 h 50).
   L'INT4 pour l'entraînement ne ferait pas gagner de place (experts non compressibles par
   bitsandbytes). Logits calculés sur la réponse seulement (sinon ~2,5 Go de plus sur le GPU 1).
+- Premier test (job 12686879, 17/12 au soir) : manque de mémoire au chargement, la table Engram
+  (38 Gio d'un bloc) partait sur le GPU 0. Cause : `ple_layer_ids` compte les couches à partir
+  de 1 (la couche d'indice 2 y est notée 3), notre règle « Engram en RAM » visait la couche 3.
+  Corrigé (`i - 1`) et relancé le 18/12.
 - **Greffes** : `q/k/v/o_proj` (10 blocs classiques) et `in_proj_qkv/out_proj` (30 blocs
   linéaires) ; experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif
   16, 1 époque sur 4 000 exemples SQuAD train, perte sur la réponse seulement.

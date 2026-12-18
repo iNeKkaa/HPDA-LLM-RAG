@@ -35,6 +35,7 @@ module purge
 module load spack/system python/3.14.0  # venv de fine-tuning (transformers >= 5.26)
 source "$LUSTRE/ft_venv/bin/activate"
 export HF_DATASETS_CACHE="$STORE/hf_cache/datasets"  # SQuAD déjà en cache
+export PYTORCH_ALLOC_CONF=expandable_segments:True  # limite la fragmentation de la mémoire GPU
 cd "$SLURM_SUBMIT_DIR"
 echo "Nœud : $(hostname) | Job : $SLURM_JOB_ID | N=$N | $(date)"
 nvidia-smi --query-gpu=name,memory.total --format=csv
