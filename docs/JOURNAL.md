@@ -106,7 +106,7 @@ sur CPU (100 passes de 512 tokens, ~11 min, ~97 % des experts vus), deux `llama-
 
 Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à attention linéaire
 (`linear_attn`) et 10 à attention classique (`self_attn`, 1 sur 4) ; dans chaque bloc un MLP MoE
-(256 experts + 1 expert partagé + routeur) ; la table Engram (couche 2) ; une couche MTP à part.
+(256 experts + 1 expert partagé + routeur) ; la table Engram (couche d'indice 1) ; une couche MTP à part.
 
 - **Pas de QLoRA** : les 256 experts d'une couche forment un seul tenseur 3D
   (`mlp.experts.gate_up_proj`) ; bitsandbytes ne compresse que les couches linéaires, les experts
@@ -116,9 +116,16 @@ Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à at
   L'INT4 pour l'entraînement ne ferait pas gagner de place (experts non compressibles par
   bitsandbytes). Logits calculés sur la réponse seulement (sinon ~2,5 Go de plus sur le GPU 1).
 - Premier test (job 12686879, 17/12 au soir) : manque de mémoire au chargement, la table Engram
-  (38 Gio d'un bloc) partait sur le GPU 0. Cause : `ple_layer_ids` compte les couches à partir
-  de 1 (la couche d'indice 2 y est notée 3), notre règle « Engram en RAM » visait la couche 3.
-  Corrigé (`i - 1`) et relancé le 18/12.
+  (38 Gio d'un bloc) partait sur le GPU 0. Cause : `ple_layer_ids = [2]` compte les couches à
+  partir de 1 (l'Engram est sur la couche d'indice 1), notre règle « Engram en RAM » visait la
+  couche d'indice 2.
+- Deuxième test (job 12705278, 18/12 midi) : la bonne couche était visée, mais plantage
+  « weight is on the meta device ». Pour accelerate, placer un poids sur "cpu" veut dire
+  « stocké en RAM, calculé sur GPU » : il le remplace par une coquille vide, que le bloc parent
+  (sur GPU) essaie ensuite de copier. Solution reprise de transformers (`_no_placement_params`
+  de Qwen4) : l'Engram n'apparaît pas dans la répartition, les autres poids de sa couche sont
+  placés un par un ; la couche envoie elle-même les numéros de mots à la table en RAM. Les noms
+  sont lus sur un squelette du modèle (device "meta"), plus de numéro de couche écrit à la main.
 - **Greffes** : `q/k/v/o_proj` (10 blocs classiques) et `in_proj_qkv/out_proj` (30 blocs
   linéaires) ; experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif
   16, 1 époque sur 4 000 exemples SQuAD train, perte sur la réponse seulement.
