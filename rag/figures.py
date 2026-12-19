@@ -517,6 +517,89 @@ def fig_phase3_quant_maison(quant_q35, quant_q4):
     plt.close(fig)
 
 
+
+def fig_phase3_lora(quant_q35, ft_q35, quant_q4):
+    """Figure 9 : Phase 3 — Fine-tuning LoRA (N=1000) sur Qwen4 et Qwen3.5."""
+    if not quant_q35 or not ft_q35:
+        return
+    groupes = []
+    if all(t in quant_q4 for t in ("llamacpp-qwen4-quant-imat", "llamacpp-qwen4-quant-lora-n1000")):
+        groupes.append((
+            "Qwen4\nref (k=3)\nllama.cpp",
+            quant_q4["llamacpp-qwen4-quant-imat"],
+            quant_q4["llamacpp-qwen4-quant-lora-n1000"],
+        ))
+    for cfg, lbl in [
+        ("ref", "Qwen3.5\nref (k=3)\nvLLM"),
+        ("k2", "Qwen3.5\nk2\n(pro-TTFT)"),
+        ("rr5-k1", "Qwen3.5\nrr5-k1\n(mid)"),
+        ("large-rr5-k1", "Qwen3.5\nlarge-rr5-k1\n(qualité)"),
+    ]:
+        tk_b = f"q35-maison-gptq-squad-{cfg}"
+        tk_a = f"q35-lora-merged-{cfg}"
+        if tk_b in quant_q35 and tk_a in ft_q35:
+            groupes.append((lbl, quant_q35[tk_b], ft_q35[tk_a]))
+
+    if not groupes:
+        return
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.3))
+    xs = list(range(len(groupes)))
+    w = 0.36
+
+    f1_before = [g[1]["f1"] for g in groupes]
+    f1_after = [g[2]["f1"] for g in groupes]
+    em_after = [g[2]["em"] for g in groupes]
+    em_before = [g[1]["em"] for g in groupes]
+
+    b1 = ax1.bar([x - w / 2 for x in xs], f1_before, width=w, color="#94a3b8", label="Avant LoRA (INT4 maison)")
+    b2 = ax1.bar([x + w / 2 for x in xs], f1_after, width=w, color="#059669", label="Après LoRA fusionné (N=1000)")
+    for i, bar in enumerate(b1):
+        h = bar.get_height()
+        ax1.text(bar.get_x() + bar.get_width() / 2, h + 0.35, f"{h:.1f}",
+                 ha="center", va="bottom", fontsize=7.6, color="#334155", fontweight="bold")
+    for i, bar in enumerate(b2):
+        h = bar.get_height()
+        dem = em_after[i] - em_before[i]
+        ax1.text(bar.get_x() + bar.get_width() / 2, h + 0.35, f"{h:.1f}\n(EM {em_after[i]:.0f}, +{dem:.0f})",
+                 ha="center", va="bottom", fontsize=6.6, color="#065f46", fontweight="bold", linespacing=1.1)
+
+    ax1.set_xticks(xs)
+    ax1.set_xticklabels([g[0] for g in groupes], fontsize=8.0)
+    ax1.set_ylabel("Score F1 (%)")
+    ax1.set_title("Qualité SQuAD (F1 & Exact Match)", fontsize=10.5)
+    ax1.set_ylim(62, 92.5)
+    ax1.grid(True, axis="y", linestyle="--", alpha=0.4)
+    ax1.legend(loc="upper left", fontsize=7.7, frameon=True)
+
+    p95_before = [g[1]["e2e_p95_ms"] for g in groupes]
+    p95_after = [g[2]["e2e_p95_ms"] for g in groupes]
+
+    c1 = ax2.bar([x - w / 2 for x in xs], p95_before, width=w, color="#94a3b8", label="Avant LoRA (INT4 maison)")
+    c2 = ax2.bar([x + w / 2 for x in xs], p95_after, width=w, color="#059669", label="Après LoRA fusionné (N=1000)")
+    for bars, col in ((c1, "#334155"), (c2, "#065f46")):
+        for bar in bars:
+            h = bar.get_height()
+            ax2.text(bar.get_x() + bar.get_width() / 2, h + 8.0, f"{h:.0f}",
+                     ha="center", va="bottom", fontsize=7.6, color=col, fontweight="bold")
+    for i, (pb, pa) in enumerate(zip(p95_before, p95_after)):
+        ax2.text(i + w / 2, pa / 2, f"{pa - pb:.0f}\nms",
+                 ha="center", va="center", fontsize=6.7, color="white", fontweight="bold", linespacing=1.05)
+
+    ax2.set_xticks(xs)
+    ax2.set_xticklabels([g[0] for g in groupes], fontsize=8.0)
+    ax2.set_ylabel("Latence bout en bout p95 (ms)")
+    ax2.set_title("Latence de queue p95 (réponses −25 % à −65 % plus courtes)", fontsize=10.5)
+    ax2.set_ylim(0, 620)
+    ax2.grid(True, axis="y", linestyle="--", alpha=0.4)
+    ax2.legend(loc="upper right", fontsize=7.7, frameon=True)
+
+    fig.suptitle("Phase 3 : fine-tuning LoRA SQuAD train (N=1000, r=16, alpha=32) — A100 40 Go",
+                 fontsize=11, y=1.02)
+    fig.savefig(os.path.join(OUT_DIR, "phase3_lora_qwen35.png"), dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     pipeline = charger_pipeline()
@@ -526,6 +609,7 @@ def main():
     quants_q35 = charger_jsonl("results/quants_qwen35.jsonl")
     quant_q35 = charger_jsonl("results/quant_qwen35.jsonl")
     quant_q4 = charger_jsonl("results/quant_qwen4.jsonl")
+    ft_q35 = charger_jsonl("results/finetune_qwen35.jsonl")
 
     fig_debit_charge(bench)
     fig_ttft_percu(pipeline)
@@ -535,6 +619,7 @@ def main():
     fig_phase2_charge(bench_full)
     fig_phase2_formats(quants_q35)
     fig_phase3_quant_maison(quant_q35, quant_q4)
+    fig_phase3_lora(quant_q35, ft_q35, quant_q4)
 
     for fname in sorted(os.listdir(OUT_DIR)):
         if fname.endswith(".png"):

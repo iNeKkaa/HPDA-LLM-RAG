@@ -1,0 +1,49 @@
+slurmstepd: info: Setting TMPDIR to /scratch/12731371. Previous errors about TMPDIR can be discarded
+Nœud : c208-3 | Job : 12731371 | N=1000 | Sat Dec 19 10:01:25 AM CET 2026
+name, memory.total [MiB]
+NVIDIA A100-PCIE-40GB, 40960 MiB
+NVIDIA A100-PCIE-40GB, 40960 MiB
+/dev/nvme0n1p3  780G  5.9G  735G   1% /scratch
+Copie du modèle BF16 (70 Go) vers le NVMe local (/scratch/12731371/qwen35_bf16)...
+/dev/nvme0n1p3  780G   73G  668G  10% /scratch
+Poids sur GPU : 35.1 G sur 35.1 G
+GPU 0 alloué : 33.1 Gio
+GPU 1 alloué : 32.3 Gio
+trainable params: 11,304,960 || all params: 35,118,486,896 || trainable%: 0.0322
+pas 1/63 | perte 0.902 | lr 1.33e-04 | 39 s
+pas 10/63 | perte 0.367 | lr 1.77e-04 | 281 s
+pas 20/63 | perte 0.180 | lr 1.43e-04 | 551 s
+pas 30/63 | perte 0.225 | lr 1.10e-04 | 819 s
+pas 40/63 | perte 0.390 | lr 7.67e-05 | 1119 s
+pas 50/63 | perte 0.286 | lr 4.33e-05 | 1388 s
+pas 60/63 | perte 0.180 | lr 1.00e-05 | 1673 s
+pas 63/63 | perte 0.101 | lr 0.00e+00 | 1740 s
+Adaptateur LoRA enregistré dans /mnt/netapp2/Store_uni//home/ulc/cursos/curso370/finetune_q35/lora-n1000
+index, memory.used [MiB], memory.total [MiB]
+0, 0 MiB, 40960 MiB
+1, 0 MiB, 40960 MiB
+100 matrices fusionnées dans 2 fichiers -> /mnt/netapp2/Store_uni//home/ulc/cursos/curso370/qwen35_maison/gptq-squad-lora-n1000
+Validation du modèle fusionné INT4 + LoRA dans vLLM 0.19.1 :
+Validation OK : ['Linear']
+/mnt/netapp2/Store_uni//home/ulc/cursos/curso370/finetune_q35/lora-n1000:
+total 44M
+-rw-r--r-- 1 curso370 ulc 1.2K Dec 19 10:32 adapter_config.json
+-rw------- 1 curso370 ulc  44M Dec 19 10:32 adapter_model.safetensors
+-rw-r--r-- 1 curso370 ulc 5.1K Dec 19 10:32 README.md
+
+/mnt/netapp2/Store_uni//home/ulc/cursos/curso370/qwen35_maison/gptq-squad-lora-n1000:
+total 21G
+lrwxrwxrwx 1 curso370 ulc   92 Dec 19 10:50 chat_template.jinja -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/chat_template.jinja
+lrwxrwxrwx 1 curso370 ulc   84 Dec 19 10:36 config.json -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/config.json
+lrwxrwxrwx 1 curso370 ulc   95 Dec 19 10:36 generation_config.json -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/generation_config.json
+lrwxrwxrwx 1 curso370 ulc   83 Dec 19 10:50 merges.txt -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/merges.txt
+-rw------- 1 curso370 ulc  19G Dec 19 10:49 model-00001-of-00002.safetensors
+-rw------- 1 curso370 ulc 2.3G Dec 19 10:50 model-00002-of-00002.safetensors
+lrwxrwxrwx 1 curso370 ulc  101 Dec 19 10:36 model.safetensors.index.json -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/model.safetensors.index.json
+lrwxrwxrwx 1 curso370 ulc   97 Dec 19 10:50 preprocessor_config.json -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/preprocessor_config.json
+lrwxrwxrwx 1 curso370 ulc   84 Dec 19 10:50 recipe.yaml -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/recipe.yaml
+lrwxrwxrwx 1 curso370 ulc   94 Dec 19 10:50 tokenizer_config.json -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/tokenizer_config.json
+lrwxrwxrwx 1 curso370 ulc   87 Dec 19 10:50 tokenizer.json -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/tokenizer.json
+lrwxrwxrwx 1 curso370 ulc  103 Dec 19 10:50 video_preprocessor_config.json -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/video_preprocessor_config.json
+lrwxrwxrwx 1 curso370 ulc   83 Dec 19 10:50 vocab.json -> /mnt/netapp2/Store_uni/home/ulc/cursos/curso370/qwen35_maison/gptq-squad/vocab.json
+Fin : Sat Dec 19 10:53:47 AM CET 2026
