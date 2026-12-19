@@ -164,6 +164,7 @@ Chaque section suit la règle du groupe : **poser une question précise, expliqu
 | Modèle · Moteur | Config RAG | EM avant → après | F1 avant → après | TPOT p50 | e2e p50 | e2e p95 | Tok. gén. |
 |---|---|---:|---:|---:|---:|---:|---:|
 | **Qwen4** · `llama.cpp` (`imat`) | `ref (k=3)` | 49,2 → **74,9** (+25,7) | 69,8 → **81,6** (+11,8) | 9,7 → 10,6 ms | 349 → **291 ms** | 556 → **390 ms** | 11,9 → 5,4 |
+| **Qwen4** · `llama.cpp` (avant : preset unsloth, après : `imat` + LoRA) | `cfg-mid` (reranker → 1, MTP 2) | 48,7 → **77,4** | 69,3 → **82,7** | 7,7 → 7,9 ms | 219 → **197 ms** | – | – |
 | **Qwen3.5** · `vLLM` (`gptq-squad`) | `ref (k=3)` | 69,2 → **75,9** (+6,7) | 79,5 → **80,7** (+1,2) | 6,85 → **6,85 ms** | 134,6 → **129,0 ms** | 247,2 → **188,1 ms** | 7,44 → 5,58 |
 | **Qwen3.5** · `vLLM` (`gptq-squad`) | `k2` | 64,1 → **73,8** (+9,7) | 74,8 → **78,6** (+3,8) | 6,87 → **6,87 ms** | 103,8 → **95,9 ms** | 215,9 → **163,7 ms** | 7,70 → 5,46 |
 | **Qwen3.5** · `vLLM` (`gptq-squad`) | `rr5-k1` | 70,3 → **78,5** (+8,2) | 80,4 → **84,3** (+3,9) | 6,85 → **6,79 ms** | 104,0 → **97,1 ms** | 203,7 → **159,1 ms** | 7,26 → 5,66 |
@@ -171,7 +172,7 @@ Chaque section suit la règle du groupe : **poser une question précise, expliqu
 
 - **Enseignements clés** :
   1. **Zéro surcoût de calcul et −35 à −59 ms en p95** : TPOT inchangé (`6,79–6,87 ms`), réponses ~25 % plus courtes (extraits exacts façon SQuAD : `~2,8` mots vs `~4,1` mots) → `k2` et `rr5-k1` passent sous **100 ms e2e p50**.
-  2. **Record absolu du projet** : `Qwen3.5 large-rr5-k1 + LoRA` atteint **85,8 % F1 / 80,0 % EM** à **103,2 ms p50** sur 1×A100 (28 améliorées / 6 dégradées ; **+4,2 F1 et 2,8× plus rapide** que Qwen4 `ref` + LoRA).
+  2. **Record absolu du projet** : `Qwen3.5 large-rr5-k1 + LoRA` atteint **85,8 % F1 / 80,0 % EM** à **103,2 ms p50** sur 1×A100 (28 améliorées / 6 dégradées ; **+3,1 F1 et ~1,9× plus rapide** que la meilleure config Qwen4 + LoRA, `cfg-mid` : F1 `82,7`, `197 ms`).
   3. **Effet sur l'abstention** : sur `ref (k=3)`, `F1 = 0` passe de `26 → 30` (comme sur Qwen4 `20 → 27`), car SQuAD *train* n'inclut pas de questions sans réponse. Sur `rr5-k1` (retrieval plus propre), `F1 = 0` baisse même (`25 → 24`, 30 améliorées / 6 dégradées) car le LoRA corrige aussi des refus trop prudents.
 
 ---
