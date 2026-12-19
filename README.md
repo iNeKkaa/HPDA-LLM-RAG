@@ -54,7 +54,7 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | fait (session B) : décodage −35 % sur du vrai RAG, TTFT +10 ms |
 | **Phase 2 : 3 configs par modèle** | pro-TTFT, pro-TPOT, mid pour Qwen4 (A) et Qwen3.5 (B), puis charge et profilage | fait : reranker → 1 passage = meilleur levier, le MTP s'effondre sous charge (voir plus bas) |
 | **Quantification maison** (demande du prof) | Qwen4 en Q4_K_M à partir du BF16, avec et sans notre imatrix SQuAD, contre le preset unsloth | **fait** : notre imatrix 69,8 F1, sans imatrix 64,5, unsloth 68,2 (voir Phase 3) |
-| **Fine-tuning LoRA** (demande du prof) | Qwen4 sur SQuAD train, fusion, puis notre INT4 | **en cours** (Antoine), voir Phase 3 |
+| **Fine-tuning LoRA** (demande du prof) | Qwen4 sur SQuAD train, fusion, puis notre INT4 | **fait** : F1 69,8 → 81,6, EM 49,2 → 74,9 (voir Phase 3) |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
 
@@ -311,17 +311,46 @@ Q4_K_M par `llama-quantize`. Trois versions mesurées avec la config de référe
   bitsandbytes ne compresse pas ; les couches BF16 (~68 Gio) sont réparties sur 2 A100 de 40 Go et la table Engram (41 Go) reste en RAM CPU.
 - Greffes sur l'attention seulement (`q/k/v/o_proj`, `linear_attn.in_proj_qkv/out_proj`) ;
   experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif 16,
-  1 époque sur 4 000 exemples SQuAD *train*, perte sur la réponse seulement. Évaluation sur
+  1 époque sur 1 000 exemples SQuAD *train* (11,3 M paramètres entraînés, 0,02 %), perte sur
+  la réponse seulement. Évaluation sur
   SQuAD *validation* (articles différents) : on mesure la généralisation.
 - Un seul job fait toute la chaîne sur le disque NVMe local du nœud (780 Go) : téléchargement
-  des poids HF (~2 min), entraînement, fusion directe dans les safetensors, conversion GGUF
+  des poids HF (5 min 30), entraînement, fusion directe dans les safetensors, conversion GGUF
   (`convert_hf_to_gguf.py`, qui gère Qwen4), quantification avec notre imatrix. On ne garde que
   l'adaptateur (`$STORE/finetune/`) et le GGUF INT4 (`$STORE/gguf/maison/`).
 - Environnement : venv séparé en Python 3.14 (`slurm/setup_ft_env.sh`, `$LUSTRE/ft_venv`),
   car transformers ≥ 5.26 (Qwen4) exige Python ≥ 3.11 et un venv garde la version de Python
   qui l'a créé.
-- État : essai sur 32 exemples (`sbatch --export=ALL,N=32 slurm/finetune.slurm`) en file ;
-  passé de 4 à 2 GPU le 17/12 (les nœuds à 4 GPU sont rares : démarrage estimé à 22 h 50).
+- Durée (job 12712888, 1 h 08) : téléchargement 5 min 30, chargement ~5 min, entraînement
+  26 min (1,6 s par exemple), fusion < 1 min, conversion GGUF ~13 min, INT4 ~5 min.
+- Mesure : `slurm/run_qwen4_lora.sh 1000`, mêmes conditions que la quantification maison.
+
+**Résultat** (195 questions SQuAD *validation*, articles jamais vus à l'entraînement, config de
+référence k = 3, même quantification Q4_K_M avec notre imatrix des deux côtés) :
+
+| Version | F1 | EM | Réponse moyenne | TTFT p50 | TPOT p50 | Bout en bout p50 |
+|---|---|---|---|---|---|---|
+| Notre INT4, sans fine-tuning | 69,8 | 49,2 | 7,8 mots | 278 ms | 9,7 ms | 349 ms |
+| **Notre INT4 + LoRA (1 000 exemples)** | **81,6** | **74,9** | **2,7 mots** | 254 ms | 10,6 ms | **291 ms** |
+
+**Ce que ça montre.**
+- **+11,8 F1, +25,7 EM.** Qwen4 passe devant le meilleur Qwen3.5 (80,4 à 81,0 F1).
+- Le gain vient surtout du **format** : le modèle répondait juste, mais en phrases (« The British
+  East India Company was established in 1599. »). Il a appris le style de SQuAD : l'extrait
+  exact du passage (« 1599 »). D'où l'EM, qui exige le mot pour mot, qui gagne deux fois plus
+  que le F1. 65 questions s'améliorent, 11 se dégradent, 119 ne bougent pas.
+- Réponses 3 fois plus courtes : moins de tokens à générer, donc **bout en bout −58 ms**, à
+  TTFT et TPOT inchangés.
+- **Ce qu'on perd** : les réponses à F1 nul passent de 20 à 27. Sans fine-tuning, quand la
+  recherche ne ramène pas le bon passage (~13 % des questions), le modèle répondait « le
+  contexte ne le dit pas ». Après, il donne toujours un extrait, même faux (« Huguenot Memorial
+  Bridge » pour une église) : SQuAD n'a que des questions avec réponse dans le texte, le modèle a
+  désappris l'abstention. Pour un vrai service, il faudrait ajouter au jeu d'entraînement des
+  questions sans réponse (comme SQuAD 2.0).
+- La perte d'entraînement est restée bruitée (0,35 → 0,14 → 0,36 → 0,21 : moyenne sur 16
+  questions seulement, partie déjà basse) : c'est la mesure sur la validation qui tranche.
+- Pas de sur-apprentissage visible : les questions de validation viennent d'articles absents
+  de l'entraînement. C'est une **spécialisation à la tâche** (format SQuAD), pas du par cœur.
 
 ### Tâches B, phase 3 : Qwen3.5-35B-A3B (Nathan), marche à suivre
 
