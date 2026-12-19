@@ -348,6 +348,25 @@ référence k = 3, même quantification Q4_K_M avec notre imatrix des deux côt�
 - Pas de sur-apprentissage visible : les questions de validation viennent d'articles absents
   de l'entraînement. C'est une **spécialisation à la tâche** (format SQuAD), pas du par cœur.
 
+**Les 3 configs retenues, refaites sur le modèle fine-tuné** (`CONFIGS=1 slurm/run_qwen4_lora.sh
+1000`, mêmes réglages qu'en phase 2 ; « avant » = preset unsloth, mesures de la phase 2) :
+
+| Config | TTFT perçu p50 | TPOT p50 | Bout en bout p50 | F1 avant → après |
+|---|---|---|---|---|
+| Référence (k = 3) | 254 ms | 10,6 ms | 291 ms | 68,2 → **81,6** |
+| pro-TTFT (reranker → 1 passage, lot 1024) | **163 ms** | 10,6 ms | 204 ms | 69,5 → **82,7** |
+| pro-TPOT (MTP 3) | 271 ms | **8,9 ms** | 302 ms | 68,6 → **81,6** |
+| mid (reranker → 1 passage, MTP 2) | 162 ms | 7,9 ms | **197 ms** | 69,3 → **82,7** |
+
+- Le fine-tuning s'ajoute aux réglages de la phase 2 sans les gêner : +12 à +13 F1 sur les trois.
+  Les leviers restent les mêmes (reranker pour le TTFT, MTP pour le TPOT).
+- **mid** devient la meilleure config sur tous les critères : 197 ms de bout en bout (219 avant,
+  grâce aux réponses plus courtes), 82,7 F1.
+- Le MTP fait un peu moins bien qu'avant (TPOT 8,9 ms en MTP 3, contre 7,2 ms sur le preset) :
+  avec des réponses de ~5 tokens, il y a peu de tokens à deviner d'avance, et la couche MTP n'a
+  pas été fine-tunée (elle propose dans le style du modèle d'origine ; 66 % des tokens proposés
+  acceptés). Le TPOT compte peu ici : la réponse entière ne fait que quelques tokens.
+
 ### Tâches B, phase 3 : Qwen3.5-35B-A3B (Nathan), marche à suivre
 
 **Ce que B a déjà fait (étape 5)** : comparaison de formats **téléchargés** de Qwen3.5-35B-A3B
