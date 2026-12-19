@@ -6,8 +6,8 @@ Adapté de rag/finetune.py (Qwen4) pour Qwen3.5-35B-A3B + vLLM :
     perte calculée uniquement sur la réponse, mode thinking désactivé.
   - Greffes sur l'attention seulement (self_attn.{q,k,v,o}_proj et linear_attn.{in_proj_qkv,out_proj}),
     soit 100 matrices BF16 (les 30 720 matrices d'experts routés restent gelées).
-  - Répartition sur 2 A100-40GB (couches 0-19 sur GPU 0, 20-39 + lm_head sur GPU 1 ;
-    encodeur vision et tête MTP laissés sur CPU).
+  - Répartition sur 2 A100-40GB (model.visual ~0,83 Gio + couches 0-19 sur GPU 0,
+    couches 20-39 + lm_head sur GPU 1 ; aucune clé 'cpu' globale).
   - Avantage propre à notre checkpoint INT4 maison (gptq-squad) : comme les 100 matrices
     d'attention y sont restées en BF16, on peut fusionner l'adaptateur LoRA directement
     dans gptq-squad sans avoir besoin de re-quantifier les experts.
@@ -60,12 +60,22 @@ def build_examples(tok, n, k=3, seed=0):
 
 
 def device_map_2gpu(model_dir):
-    """Répartition équilibrée sur 2 A100 : couches 0-19 sur GPU 0, 20-39 + tête sur GPU 1."""
-    cfg = AutoConfig.from_pretrained(model_dir, local_files_only=True).text_config
-    n = cfg.num_hidden_layers
-    lm = "model.language_model"
-    dm = {"": "cpu", lm: 0, "lm_head": 1, f"{lm}.norm": 1}
-    dm.update({f"{lm}.layers.{i}": int(i >= n // 2) for i in range(n)})
+    """Répartition explicite sur 2 A100 sans clé 'cpu' globale (évite l'erreur meta device d'accelerate).
+
+    On lit les noms sur un squelette meta (comme dans rag/finetune.py, commit e4f465f) ;
+    transformers 5.17 exige que chaque paramètre soit placé, donc model.visual (~0,83 Gio)
+    va sur GPU 0 (évite tout offload CPU vers meta)."""
+    cfg = AutoConfig.from_pretrained(model_dir, local_files_only=True)
+    with torch.device("meta"):
+        skeleton = Qwen3_5MoeForConditionalGeneration(cfg)
+    lm = skeleton.model.language_model
+    n = len(lm.layers)
+    dm = {"model.visual": 0, "lm_head": 1}
+    for name, _ in lm.named_children():  # embed_tokens, norm, rotary_emb...
+        if name != "layers":
+            dm[f"model.language_model.{name}"] = 1 if name == "norm" else 0
+    for i in range(n):
+        dm[f"model.language_model.layers.{i}"] = int(i >= n // 2)
     return dm
 
 

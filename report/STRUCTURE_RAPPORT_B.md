@@ -156,9 +156,23 @@ Chaque section suit la règle du groupe : **poser une question précise, expliqu
       - **GPTQ calibré SQuAD (`1 h 36`, Hessienne $H = 2 X^T X$)** : bat le preset Qwen sur la config calibrée `k=3` (**`F1 = 79,5` vs `78,3`, `EM = 69,2` vs `68,2`**) et rend le modèle plus concis (`−0,4 à −0,6 token/réponse`), réduisant le **bout-en-bout p95 de 10 à 17 ms** sur toutes les configs (jusqu'à **`195,2 ms`** sur `large-rr5-k1`).
 
 ### 6.3 Fine-tuning supervisé LoRA sur SQuAD *train* (`rag/finetune.py` & `rag/finetune_qwen35.py`)
-- Explication simple : différence calibration vs entraînement, principe $y = Wx + \frac{\alpha}{r}BAx$ ($r=16, \alpha=32$), pourquoi LoRA BF16 sur `2×A100` plutôt que QLoRA (experts 3D non supportés par `bitsandbytes`), greffe sur les **100 matrices d'attention** seulement (`60 linear_attn + 40 self_attn`), perte sur la réponse seule, copie préalable sur NVMe local `$TMPDIR` contre la lenteur `mmap` NFS.
-- **Originalité sur Qwen3.5** : comme les 100 matrices d'attention sont restées en BF16 dans `gptq-squad`, la fusion `W' = W + (α/r)BA` s'applique **directement dans le modèle INT4 sans re-quantification ni surcoût de calcul**, et permet de comparer **LoRA fusionné** vs **LoRA dynamique (`--enable-lora`)**.
-- *[Résultats chiffrés à insérer dès la fin des jobs en cours : `q4-lora` d'Antoine et `12705163` / `12705164` (`q35-ft4k` / `q35-ev-lora`)].*
+- Explication simple : différence calibration vs entraînement, principe $y = Wx + \frac{\alpha}{r}BAx$ ($r=16, \alpha=32$, `lr=2e-4`, batch effectif `16`, 1 époque sur **`N=1 000`** exemples SQuAD *train*), pourquoi LoRA BF16 sur `2×A100` plutôt que QLoRA (experts 3D non supportés par `bitsandbytes`), greffe sur les **100 matrices d'attention** seulement (`60 linear_attn + 40 self_attn`, soit **`11,3 M` paramètres**, `0,032 %`), perte sur la réponse seule, copie préalable sur NVMe local `$TMPDIR` contre la lenteur `mmap` NFS (`1m13` de copie + `15 s` de chargement).
+- **Originalité sur `Qwen3.5-35B-A3B`** : comme les 100 matrices d'attention sont restées en BF16 dans `gptq-squad`, la fusion `W' = W + (α/r)BA` s'applique **directement dans le modèle INT4 (`gptq-squad-lora-n1000`, 21 Go) sans re-quantification ni surcoût de calcul**. En revanche, le **LoRA dynamique (`--enable-lora`)** est incompatible avec les noyaux **Marlin W4A16** sous `vLLM 0.19.1` (`FusedMoEWithLoRA` exige `TritonExperts`), ce qui valide encore davantage la fusion directe BF16.
+- **Résultats finaux (`N=1 000`, 195 questions SQuAD *validation*, 1×A100)** :
+  - Entraînement `Qwen3.5` (`12731371`, `52 min 25 s` au total dont `29 min` pour les 63 pas, perte `0,902 → 0,101`, GPU 0 `33,1 Gio` / GPU 1 `32,3 Gio`) et évaluation `12731372` (`8 min 51 s`, `results/finetune_qwen35.jsonl`) :
+
+| Modèle · Moteur | Config RAG | EM avant → après | F1 avant → après | TPOT p50 | e2e p50 | e2e p95 | Tok. gén. |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **Qwen4** · `llama.cpp` (`imat`) | `ref (k=3)` | 49,2 → **74,9** (+25,7) | 69,8 → **81,6** (+11,8) | 9,7 → 10,6 ms | 349 → **291 ms** | 556 → **390 ms** | 11,9 → 5,4 |
+| **Qwen3.5** · `vLLM` (`gptq-squad`) | `ref (k=3)` | 69,2 → **75,9** (+6,7) | 79,5 → **80,7** (+1,2) | 6,85 → **6,85 ms** | 134,6 → **129,0 ms** | 247,2 → **188,1 ms** | 7,44 → 5,58 |
+| **Qwen3.5** · `vLLM` (`gptq-squad`) | `k2` | 64,1 → **73,8** (+9,7) | 74,8 → **78,6** (+3,8) | 6,87 → **6,87 ms** | 103,8 → **95,9 ms** | 215,9 → **163,7 ms** | 7,70 → 5,46 |
+| **Qwen3.5** · `vLLM` (`gptq-squad`) | `rr5-k1` | 70,3 → **78,5** (+8,2) | 80,4 → **84,3** (+3,9) | 6,85 → **6,79 ms** | 104,0 → **97,1 ms** | 203,7 → **159,1 ms** | 7,26 → 5,66 |
+| **Qwen3.5** · `vLLM` (`gptq-squad`) | **`large-rr5-k1`** | 71,8 → **80,0** (+8,2) | 82,8 → **85,8** (+3,0) | 6,84 → **6,79 ms** | 109,6 → **103,2 ms** | 195,2 → **159,8 ms** | 6,98 → 5,55 |
+
+- **Enseignements clés** :
+  1. **Zéro surcoût de calcul et −35 à −59 ms en p95** : TPOT inchangé (`6,79–6,87 ms`), réponses ~25 % plus courtes (extraits exacts façon SQuAD : `~2,8` mots vs `~4,1` mots) → `k2` et `rr5-k1` passent sous **100 ms e2e p50**.
+  2. **Record absolu du projet** : `Qwen3.5 large-rr5-k1 + LoRA` atteint **85,8 % F1 / 80,0 % EM** à **103,2 ms p50** sur 1×A100 (28 améliorées / 6 dégradées ; **+4,2 F1 et 2,8× plus rapide** que Qwen4 `ref` + LoRA).
+  3. **Effet sur l'abstention** : sur `ref (k=3)`, `F1 = 0` passe de `26 → 30` (comme sur Qwen4 `20 → 27`), car SQuAD *train* n'inclut pas de questions sans réponse. Sur `rr5-k1` (retrieval plus propre), `F1 = 0` baisse même (`25 → 24`, 30 améliorées / 6 dégradées) car le LoRA corrige aussi des refus trop prudents.
 
 ---
 
@@ -167,10 +181,10 @@ Chaque section suit la règle du groupe : **poser une question précise, expliqu
 ### 7.1 Matrice de recommandation (Peu d'utilisateurs vs Beaucoup d'utilisateurs)
 | Besoin prioritaire | 1 – 4 utilisateurs (latence unitaire) | 16 – 64 utilisateurs (débit & capacité) |
 |---|---|---|
-| **TTFT minimal** | `Qwen3.5 k=2` (`67,9 ms`, F1 `75,5`) ou `rr5-k1` (`75,3 ms`, F1 `80,4`) | **`Qwen3.5 cfg-mid (rr5-k1)`** : TTFT p99 `378 ms` (16 u), `664 ms` (32 u) |
+| **TTFT minimal** | `Qwen3.5 k=2 + LoRA` (`95,9 ms` e2e p50, F1 `78,6`) ou `rr5-k1 + LoRA` (`97,1 ms`, F1 `84,3`) | **`Qwen3.5 cfg-mid (rr5-k1)`** : TTFT p99 `378 ms` (16 u), `664 ms` (32 u) |
 | **TPOT minimal** | `Qwen3.5 rr10-k1-mtp3` (**`4,4 ms/tok`**, F1 `81,0`) | **`cfg-mid` sans MTP** (`35,7 ms` à 64 u, < 50 ms cible) |
-| **Qualité maximale** | `Qwen3.5 large-rr5-k1` (**F1 `82,8`**, `81,4 ms` TTFT) | `large-rr5-k1` / `cfg-mid` (218 tok, `~1 500 tok/s`) |
-| **Format & Matériel** | **GPTQ-Int4 sur 1×A100** (`gptq-squad` : F1 `79,5` sur `k=3`, p95 `195 ms`) | **GPTQ-Int4 sur 1×A100** (2× moins de GPUs que FP8) |
+| **Qualité maximale** | **`Qwen3.5 large-rr5-k1 + LoRA`** (**F1 `85,8`, EM `80,0`**, `103 ms` e2e p50 / `160 ms` p95) | `large-rr5-k1 + LoRA` / `rr5-k1 + LoRA` (218 tok, `~1 500 tok/s`) |
+| **Format & Matériel** | **`gptq-squad-lora-n1000` (1×A100, 21 Go)** : INT4 + LoRA fusionné sans re-quantification | **GPTQ-Int4 sur 1×A100** (2× moins de GPUs que FP8) |
 
 ### 7.2 Limites assumées et perspectives
 - Corpus unique et restreint (SQuAD validation : `2 067` passages sur `48` articles) → sur de vrais corpus d'entreprise (`1M+` passages), activer `FAISS GPU Flat`.
@@ -181,12 +195,17 @@ Chaque section suit la règle du groupe : **poser une question précise, expliqu
 
 ## Annexe — Figures à inclure & Répartition de rédaction proposée
 
-### Figures existantes (`docs/figures/`) et nouvelles figures à ajouter dans `rag/figures.py`
+### Figures générées dans `docs/figures/` via `python -m rag.figures` (9 figures)
 1. `docs/figures/ttft_percu.png` — Barres empilées du TTFT perçu par variante (Phase 1).
 2. `docs/figures/topk_compromis.png` — Compromis top-*k* Recall / F1 / TTFT (Phase 1).
 3. `docs/figures/debit_charge.png` — Montée en charge `1 → 64 users` (Phase 1).
 4. `docs/figures/t4_vs_a100.png` — Comparaison T4 vs A100 (Phase 1).
-5. **À ajouter depuis nos scripts Phase 2/3** : Roofline A100 (`rag.roofline`), Pareto `Qwen3.5` (26 configs), Charge `1 → 64` des configs retenues (`Qwen3.5` vs `Qwen4`), Comparaison des 5 formats de poids, Quantification maison Phase 3 (`RTN` vs `GPTQ SQuAD` vs `Preset` sur F1 & p95), et Comparaison LoRA (`avant` / `fusionné` / `dynamique`).
+5. `docs/figures/phase2_pareto_qwen35.png` — Front de Pareto `Qwen3.5` (26 configs, Phase 2).
+6. `docs/figures/phase2_charge_configs.png` — Charge `1 → 64 users` des configs retenues (`Qwen3.5` vs `Qwen4`, Phase 2).
+7. `docs/figures/phase2_formats_poids.png` — Comparaison des formats de poids sur `Qwen3.5` (Phase 2).
+8. `docs/figures/phase3_quant_maison.png` — Quantification INT4 maison (`RTN` vs `GPTQ SQuAD` vs `Preset` sur F1 & p95, Phase 3).
+9. `docs/figures/phase3_lora_qwen35.png` — Fine-tuning LoRA `N=1 000` avant/après sur `Qwen4` et `Qwen3.5` (F1/EM & p95, Phase 3).
+*(+ figure Roofline A100 générée séparément dans `results/profiling/roofline.png` via `rag.roofline`).*
 
 ### Répartition suggérée pour la rédaction (18–20 décembre)
 | Qui | Sections prises en charge |
