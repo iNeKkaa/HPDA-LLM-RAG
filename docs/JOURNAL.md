@@ -141,6 +141,10 @@ Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à at
   mieux, 11 moins bien. Revers : F1 nul de 20 à 27, le modèle n'écrit plus « le contexte ne le
   dit pas » quand la recherche a raté et invente un extrait (SQuAD n'a pas de question sans
   réponse). Détail dans le README, Phase 3.
+- **3 configs sur le modèle fine-tuné (19/12, jobs 12732044-46)** : pro-TTFT 163 ms / 10,6 ms /
+  204 ms / F1 82,7 ; pro-TPOT 271 / 8,9 / 302 / 81,6 ; mid 162 / 7,9 / **197** / **82,7**. +12 à
+  +13 F1 partout ; mid gagne sur tous les critères. MTP moins efficace (66 % d'acceptation,
+  réponses de ~5 tokens, couche MTP non fine-tunée).
 - **Greffes** : `q/k/v/o_proj` (10 blocs classiques) et `in_proj_qkv/out_proj` (30 blocs
   linéaires) ; experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif
   16, 1 époque sur 1 000 exemples SQuAD train, perte sur la réponse seulement.
