@@ -53,8 +53,8 @@ Même jeu, graine fixe, pour toutes les variantes.
 | Reranker | N candidats reclassés, top 3 ou top 1 gardés ; bge, MiniLM, Qwen3 0.6B/4B | fait : MiniLM sur 20 candidats, F1 78,5 → 81,2 pour +13 ms ; Qwen3 aussi précis mais 124-495 ms ; top 1 en phase 2 |
 | Speculative decoding | tête MTP de Qwen3.5, 1 ou 3 tokens proposés d'avance | fait (session B) : décodage −35 % sur du vrai RAG, TTFT +10 ms |
 | **Phase 2 : 3 configs par modèle** | pro-TTFT, pro-TPOT, mid pour Qwen4 (A) et Qwen3.5 (B), puis charge et profilage | fait : reranker → 1 passage = meilleur levier, le MTP s'effondre sous charge (voir plus bas) |
-| **Quantification maison** (demande du prof) | Qwen4 en Q4_K_M à partir du BF16, avec et sans notre imatrix SQuAD, contre le preset unsloth | **fait** : notre imatrix 69,8 F1, sans imatrix 64,5, unsloth 68,2 (voir Phase 3) |
-| **Fine-tuning LoRA** (demande du prof) | Qwen4 sur SQuAD train, fusion, puis notre INT4 | **fait** : F1 69,8 → 81,6, EM 49,2 → 74,9 (voir Phase 3) |
+| **Quantification maison** (demande du prof) | Qwen4 : Q4_K_M avec / sans notre imatrix (llama.cpp) ; Qwen3.5 : W4A16 RTN / GPTQ calibré (llm-compressor) ; contre les presets | **fait** : Qwen4 imatrix 69,8 F1, sans 64,5, unsloth 68,2 ; Qwen3.5 GPTQ 79,5, RTN 78,4, preset 78,3 (voir Phase 3) |
+| **Fine-tuning LoRA** (demande du prof) | Qwen4 et Qwen3.5 sur SQuAD train (1 000 exemples), fusion, puis notre INT4 | **fait** : Qwen4 F1 69,8 → 81,6 (mid : 82,7) ; Qwen3.5 79,5 → 80,7 (large-rr5-k1 : **85,8**, meilleur du projet) |
 
 Résultats détaillés et interprétation : [docs/JOURNAL.md](docs/JOURNAL.md).
 
@@ -256,10 +256,11 @@ remesurer la référence et les meilleurs réglages dans `results/configs_qwen35
 - Support pour l'oral (25 slides, définitions, résultats, questions probables) : artifact
   « Support oral : LLM + RAG sur GPU ».
 
-## Phase 3 (17-18/12) : quantification maison et fine-tuning de Qwen4 (demande du prof)
+## Phase 3 (17-19/12) : quantification maison et fine-tuning (demande du prof)
 
 Le prof demande de quantifier nous-mêmes en INT4 au lieu de prendre le preset, puis de
-fine-tuner. On le fait sur Qwen4, avec llama.cpp. Session B : même démarche sur Qwen3.5 (à voir).
+fine-tuner. Session A sur Qwen4 avec llama.cpp (ci-dessous), session B sur Qwen3.5 avec
+llm-compressor et vLLM (section « Qwen3.5 » plus bas), puis comparaison des deux.
 
 **Ce que contient Qwen4** (`model.safetensors.index.json`) : 40 blocs, dont 30 à attention
 linéaire et 10 à attention classique ; dans chaque bloc un MoE de 256 experts (+ 1 partagé) ;
@@ -371,62 +372,70 @@ référence k = 3, même quantification Q4_K_M avec notre imatrix des deux côt�
   pas été fine-tunée (elle propose dans le style du modèle d'origine ; 66 % des tokens proposés
   acceptés). Le TPOT compte peu ici : la réponse entière ne fait que quelques tokens.
 
-### Tâches B, phase 3 : Qwen3.5-35B-A3B (Nathan), marche à suivre
+### Qwen3.5-35B-A3B (Nathan) : quantification maison et fine-tuning
 
-**Ce que B a déjà fait (étape 5)** : comparaison de formats **téléchargés** de Qwen3.5-35B-A3B
-(BF16, FP8 et GPTQ INT4 officiels de Qwen, AWQ INT4 de QuantTrio ; W8A8 de RedHatAI planté au
-démarrage) : l'INT4 ne coûte rien en F1 sur le MoE. Utile pour la piste INT8/INT4/FP8 de
-l'énoncé, mais ce n'est pas la demande du prof : quantifier **nous-mêmes**, puis fine-tuner.
-
-**Même démarche que A (Qwen4), outils de l'écosystème vLLM** :
+Même démarche que Qwen4, avec les outils de l'écosystème vLLM. Détail : `report/STRUCTURE_RAPPORT_B.md`
+(section 6), résultats `results/quant_qwen35.jsonl` et `results/finetune_qwen35.jsonl`.
 
 | | A : Qwen4 sur llama.cpp | B : Qwen3.5-35B-A3B sur vLLM |
 |---|---|---|
-| Preset de comparaison | unsloth UD-Q4_K_M (GGUF) | GPTQ INT4 officiel de Qwen (déjà mesuré) |
-| Outil de quantification maison | `llama-quantize` + `llama-imatrix` | **llm-compressor** (format compressed-tensors, lu par vLLM) |
+| Preset de comparaison | unsloth UD-Q4_K_M (GGUF) | GPTQ INT4 officiel de Qwen |
+| Outil de quantification maison | `llama-quantize` + `llama-imatrix` | **llm-compressor** (`rag/quantize_qwen35.py`), format lu par vLLM |
 | Version naïve / calibrée | Q4_K_M sans / avec imatrix | W4A16 sans calibration (RTN) / **GPTQ** calibré |
+| Ce qui est en INT4 | tout le modèle (attention comprise) | les experts seulement ; attention, expert partagé et routeur restent en BF16 (21 Go) |
+| Fine-tuning | LoRA BF16 sur 2 A100, attention, 1 000 exemples | pareil (`rag/finetune_qwen35.py`), mêmes réglages |
+| Après le fine-tuning | fusion dans le BF16, puis conversion GGUF et requantification | fusion **directement dans le modèle INT4** (l'attention y est restée en BF16) |
 
-**L'équivalent de l'imatrix côté B, c'est la calibration de GPTQ.** Les deux font lire nos 400
-prompts SQuAD au modèle BF16 pour mesurer la taille des entrées de chaque couche. L'imatrix n'en
-garde que la moyenne des carrés par colonne (quels poids pèsent lourd) et l'utilise pour pondérer
-l'arrondi. GPTQ garde la matrice complète X·Xᵀ (comment les entrées varient ensemble) et, après
-avoir arrondi une colonne de poids, **corrige les colonnes suivantes** pour compenser l'erreur.
-Même idée, GPTQ va plus loin. Les deux sont de la calibration (inférence), pas de l'entraînement.
-Utiliser **le même texte de calibration** (`rag/calib.py`) des deux côtés : la comparaison A / B
-reste propre.
-| Fine-tuning | LoRA BF16 sur 2 A100 (Engram en RAM), attention seulement | pareil (`rag/finetune.py` presque réutilisable) |
+**L'équivalent de l'imatrix côté B, c'est la calibration de GPTQ.** Les deux font lire les mêmes
+400 prompts SQuAD (`rag/calib.py`) au modèle BF16. L'imatrix garde la moyenne des carrés des
+entrées par colonne et pondère l'arrondi ; GPTQ garde la matrice complète X·Xᵀ et, après avoir
+arrondi une colonne, corrige les suivantes pour compenser l'erreur. Même idée, GPTQ va plus loin.
 
-Point commun : les 256 experts de chaque couche sont fusionnés en un tenseur 3D
-(`mlp.experts.gate_up_proj`), donc **pas de QLoRA** (bitsandbytes ne traite que les couches
-linéaires). llm-compressor, lui, devrait savoir quantifier ces experts : le checkpoint W8A8 de
-RedHatAI (auteurs de llm-compressor) en est issu. À confirmer au premier essai.
+**Quantification maison de Qwen3.5** (195 questions ; F1 / bout en bout p95) :
 
-**Étapes** (résultats dans `results/quant_qwen35.jsonl` et `results/finetune_qwen35.jsonl`) :
-1. **Environnement** : venv séparé pour ne pas casser vLLM dans `rag_venv` (même raison que
-   `slurm/setup_ft_env.sh`) : `torch`, `transformers`, `llmcompressor`, `peft`, `datasets`.
-   Si `llmcompressor` ne s'installe pas en Python 3.14, créer ce venv avec `module load python/3.10.8`.
-2. **Quantification maison** de `Qwen/Qwen3.5-35B-A3B` (BF16, déjà en cache) avec llm-compressor,
-   1 A100 (le modèle est traité couche par couche, le reste attend en RAM : `--mem` ≥ 160G) :
-   - **sans calibration** : `QuantizationModifier(scheme="W4A16", targets="Linear", ignore=[...])` ;
-   - **calibrée** : `GPTQModifier`, même schéma, sur notre texte
-     (`python -m rag.calib --out calib.txt --n 400`, SQuAD *train*, jamais les questions du test) ;
-   - `ignore` : `lm_head`, le routeur (`mlp.gate`), la couche MTP et l'encodeur d'images ;
-   - vérifier dans le log que **tous les experts** reçoivent des tokens de calibration (sur Qwen4,
-     ~97 % seulement l'ont été : à comparer).
-3. **Mesure** avec `slurm/vllm.slurm` (`MODEL=<dossier quantifié>`) : config de référence (k = 3),
-   puis les 3 configs finales ; comparaison au GPTQ officiel et au BF16 (déjà mesurés à l'étape 5).
-4. **Fine-tuning LoRA** : partir de `rag/finetune.py` (même prompt, perte sur la réponse seulement,
-   SQuAD *train* ; évaluation sur *validation*). Adapter `TARGETS` aux noms des couches d'attention
-   de Qwen3.5 (lire `model.safetensors.index.json`). BF16 = 70 Go : plusieurs A100
-   (`--gres=gpu:a100:N`, **12 CPU par GPU** au-delà d'un GPU). Les nœuds à 4 GPU sont rares :
-   **se coordonner avec A** pour ne pas les demander en même temps.
-5. **Fusion** (`python -m rag.finetune merge`), puis quantification du modèle fusionné avec
-   l'étape 2 (calibrée) et mesure : F1 avant / après, et le gain survit-il à l'INT4.
-   En option : l'adaptateur LoRA servi à la volée par vLLM (`--enable-lora`), si vLLM le permet
-   pour ce modèle, pour mesurer ce que coûte un adaptateur non fusionné en TTFT et TPOT.
-6. **Plan B** si llm-compressor ou LoRA coince sur les experts fusionnés : même démarche sur
-   **Qwen3.5-9B** (dense, MLP classique, déjà en cache), où GPTQ et QLoRA sont standards.
-7. Journal + `git pull --rebase` avant de pousser, comme d'habitude.
+| Config | Preset Qwen GPTQ | Maison RTN (naïf) | Maison GPTQ calibré SQuAD |
+|---|---|---|---|
+| ref (k = 3) | 78,3 / 264 ms | 78,4 / 261 ms | **79,5** / 247 ms |
+| k2 | 75,1 / 226 ms | 74,4 / 227 ms | 74,8 / 216 ms |
+| rr5-k1 | **81,1** / 215 ms | 80,5 / 212 ms | 80,4 / 204 ms |
+| large-rr5-k1 | 82,8 / 210 ms | **83,1** / 203 ms | 82,8 / **195 ms** |
+
+- Sur Qwen3.5, les trois versions se valent à ±1 point : même l'arrondi naïf ne coûte presque
+  rien. **Contraste avec Qwen4**, où l'arrondi naïf perdait 5 points : chez B, l'attention est
+  restée en BF16 et seuls les experts sont arrondis ; chez nous, Q4_K_M arrondit tout, attention
+  comprise. Conclusion commune : **l'attention est la partie fragile, les experts encaissent bien
+  l'INT4**. La calibration compte surtout quand on quantifie l'attention.
+- Le GPTQ calibré rend les réponses un peu plus courtes (−0,4 à −0,6 token), d'où un p95 plus
+  bas de 10 à 17 ms. Vitesse moyenne identique : les noyaux Marlin W4A16 lisent 4 bits et
+  calculent en 16 bits quelle que soit la calibration.
+
+**Fine-tuning LoRA de Qwen3.5** (sur le GPTQ maison ; job 12731371, 29 min pour les 63 pas,
+perte 0,90 → 0,10) :
+
+| Config | F1 avant → après | EM avant → après | Bout en bout p50 |
+|---|---|---|---|
+| ref (k = 3) | 79,5 → 80,7 | 69,2 → 75,9 | 135 → 129 ms |
+| k2 | 74,8 → 78,6 | 64,1 → 73,8 | 104 → 96 ms |
+| rr5-k1 | 80,4 → 84,3 | 70,3 → 78,5 | 104 → 97 ms |
+| **large-rr5-k1** | 82,8 → **85,8** | 71,8 → **80,0** | 110 → 103 ms |
+
+- Même effet que sur Qwen4 (réponses plus courtes, EM qui monte plus que le F1), mais gain plus
+  petit en F1 : Qwen3.5 répondait déjà de façon concise (+1 à +4 F1, contre +12 pour Qwen4).
+- Même perte d'abstention en ref (F1 nul : 26 → 30 ; Qwen4 : 20 → 27). Avec le reranker
+  (passage plus souvent juste), F1 nul 25 → 24 : le LoRA corrige aussi des refus trop prudents.
+- `--enable-lora` (adaptateur servi à la volée par vLLM) ne marche pas avec les noyaux Marlin
+  W4A16 de vLLM 0.19.1 : la fusion était la seule option.
+
+**Bilan A / B après fine-tuning** (1 utilisateur) :
+
+| Modèle · moteur | Meilleure config + LoRA | F1 | EM | Bout en bout p50 | GPU |
+|---|---|---|---|---|---|
+| Qwen4 · llama.cpp | mid (reranker → 1, MTP 2) | 82,7 | 77,4 | 197 ms | 1 A100 |
+| **Qwen3.5 · vLLM** | **large-rr5-k1** | **85,8** | **80,0** | **103 ms** | 1 A100 |
+
+Qwen3.5 sur vLLM reste devant : +3,1 F1 et environ 2 fois plus rapide. L'écart de vitesse vient
+surtout du moteur (voir Phase 2 : à modèle égal, vLLM écrit 4 fois plus de tokens par seconde
+sous charge), pas du fine-tuning.
 
 **Limites de stockage sur FT3** : Store 500 Go et 300 000 fichiers ; Lustre ~50 Go en pratique ;
 disque local des nœuds GPU 780 Go, effacé à la fin du job.
