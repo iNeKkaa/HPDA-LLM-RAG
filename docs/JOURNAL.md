@@ -131,15 +131,23 @@ Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à at
   paramètres entraînés (0,02 %), entraînement + fusion (100 matrices) + conversion GGUF OK.
   Échec à la toute fin : `module purge` garde `spack/system`, les modules de llama.cpp
   (arborescence `cesga/2020`) ne se chargeaient plus. Corrigé (`module load cesga/2020 ...`).
-- Vrai run lancé sur 1 000 exemples au lieu de 4 000 : ~5 s par exemple, 4 000 dépasseraient
-  la limite de 6 h et le gel du 18/12.
+- Vrai run sur 1 000 exemples (job 12712888, 1 h 08 en tout ; entraînement 26 min, 1,6 s par
+  exemple : l'estimation de 5 s comptait le chargement). Limite de temps 3 h au lieu de 4 :
+  Slurm le casait le jour même au lieu du 20/12.
+- Perte (moyenne sur 16 questions) : 0,35 (pas 10) ; 0,14 ; 0,19 ; 0,36 ; 0,35 ; 0,21 (pas 60).
+  Bruitée et partie basse : Qwen4 savait déjà faire la tâche.
+- **Mesure (job 12715275)** : F1 69,8 → **81,6**, EM 49,2 → **74,9**, réponses de 7,8 à 2,7 mots,
+  bout en bout 349 → 291 ms. Gain de format (extrait exact au lieu d'une phrase) ; 65 questions
+  mieux, 11 moins bien. Revers : F1 nul de 20 à 27, le modèle n'écrit plus « le contexte ne le
+  dit pas » quand la recherche a raté et invente un extrait (SQuAD n'a pas de question sans
+  réponse). Détail dans le README, Phase 3.
 - **Greffes** : `q/k/v/o_proj` (10 blocs classiques) et `in_proj_qkv/out_proj` (30 blocs
   linéaires) ; experts, routeur, Engram et MTP gelés. r = 16, alpha = 32, lr 2e-4, batch effectif
-  16, 1 époque sur 4 000 exemples SQuAD train, perte sur la réponse seulement.
+  16, 1 époque sur 1 000 exemples SQuAD train, perte sur la réponse seulement.
 - **Fusion** directement dans les safetensors (W + (alpha/r)·B·A, seuls les fichiers touchés sont
   réécrits) : la couche MTP et les noms de tenseurs restent intacts pour le convertisseur GGUF de
   llama.cpp, qui gère Qwen4 (`conversion/qwen4exp.py`).
-- Toute la chaîne tourne dans un job sur le disque local du nœud (téléchargement ~2 min).
+- Toute la chaîne tourne dans un job sur le disque local du nœud (téléchargement 5 min 30).
 
 ## 16 décembre 2026
 
