@@ -51,11 +51,12 @@
 On optimise sur GPU un assistant de questions-réponses RAG (recherche de passages, puis
 réponse rédigée par un LLM), avec une priorité : le temps avant le premier mot (TTFT). Deux
 modèles MoE de 35 milliards de paramètres sont suivis en parallèle, Qwen3.5-35B-A3B servi par
-vLLM et Qwen4-35B-A3B servi par llama.cpp, sur des A100 du cluster FT3. Trois enseignements
-ressortent : le premier levier du TTFT est d'envoyer au modèle moins de texte, mais le bon
-(reranker) ; une quantification INT4 calibrée sur la tâche ne coûte rien en qualité ; un petit
-fine-tuning LoRA change fortement le format des réponses, donc la qualité mesurée et la latence.
-Meilleur résultat : Qwen3.5 + LoRA, F1 85,8 en 103~ms de bout en bout sur une seule A100.
+vLLM et Qwen4-35B-A3B servi par llama.cpp, sur des A100 du cluster FT3. Ce qui a le plus
+réduit le TTFT, c'est un reranker qui ne garde qu'un passage : le prompt est plus court et, en
+général, plus pertinent. Une quantification INT4 calibrée sur nos propres prompts n'a pas
+fait perdre de qualité. Enfin, un fine-tuning LoRA sur 1\,000 exemples a surtout changé la forme
+des réponses, ce qui a joué à la fois sur le score et sur la latence. Notre meilleur résultat
+est obtenu avec Qwen3.5 + LoRA : F1 85,8 en 103~ms de bout en bout, sur une seule A100.
 \end{abstract}
 
 \tableofcontents
@@ -66,8 +67,9 @@ Meilleur résultat : Qwen3.5 + LoRA, F1 85,8 en 103~ms de bout en bout sur une s
 
 On veut un assistant de questions-réponses sur une base documentaire. L'utilisateur pose une
 question ; le système retrouve les passages utiles (RAG, \emph{retrieval-augmented generation})
-et un LLM rédige la réponse à partir d'eux. Le sujet n'est pas l'interface, mais \mev{la chaîne
-d'exécution sur GPU} : où part le temps, pourquoi, et comment le réduire sans perdre en qualité.
+et un LLM rédige la réponse à partir d'eux. L'interface n'est pas traitée : le travail
+porte sur ce qui se passe sur le GPU, où part le temps et comment le réduire sans perdre en
+qualité.
 
 \begin{table}[H]
 \centering
@@ -87,8 +89,8 @@ Qualité & Recall@k, EM, F1 & au moins égaux : optimiser sans dégrader \\
 Le projet s'est déroulé en trois phases : \textbf{(1)} explorer les modèles, moteurs et briques
 du RAG autour d'une référence ; \textbf{(2)} chercher méthodiquement trois configurations par
 modèle (meilleur TTFT, meilleur TPOT, compromis) et les tester sous charge ; \textbf{(3)} à la
-demande du prof, \mev{quantifier nous-mêmes en INT4} puis \mev{spécialiser les modèles par
-fine-tuning LoRA}. Qwen3.5-35B-A3B sur vLLM a été suivi par Nathan, Qwen4-35B-A3B sur llama.cpp
+demande du prof, quantifier nous-mêmes les modèles en INT4 puis les spécialiser par
+fine-tuning LoRA. Qwen3.5-35B-A3B sur vLLM a été suivi par Nathan, Qwen4-35B-A3B sur llama.cpp
 par Antoine.
 
 % ---------------------------------------------------------------------------
@@ -111,8 +113,9 @@ par Antoine.
     le premier mot), puis écrit la réponse mot à mot (\emph{decode}).
 \end{enumerate}
 
-\noindent\mev{TTFT perçu = embedding + recherche + reranker + prefill.} Sur nos réponses courtes
-(5 à 13 tokens), il représente l'essentiel du temps total : c'est bien lui qu'il faut attaquer.
+\noindent Le TTFT perçu par l'utilisateur est donc la somme embedding + recherche + reranker +
+prefill. Comme nos réponses sont courtes (5 à 13 tokens), c'est lui qui fait l'essentiel du
+temps total, et c'est donc lui qu'on a cherché à réduire en priorité.
 
 \begin{figure}[H]
 \centering
@@ -158,19 +161,18 @@ par Antoine.
 
 \subsection{Deux régimes sur le même GPU}
 
-\begin{itemize}
-  \item \textbf{Prefill : limité par le calcul.} Tous les tokens du prompt passent en même
-    temps : produits \emph{matrice $\times$ matrice}, où chaque poids lu sert à des centaines de
-    calculs. Le GPU peut approcher son pic. Conséquence : \mev{le TTFT dépend de la longueur du
-    prompt.}
-  \item \textbf{Decode : limité par la mémoire.} Un token à la fois : produits \emph{matrice
-    $\times$ vecteur}, chaque poids lu ne sert qu'à un calcul, et les unités de calcul attendent
-    les poids. Conséquence : \mev{le TPOT dépend du nombre d'octets de poids lus par token.}
-  \item \textbf{Le cache KV} garde en mémoire les clés et valeurs de l'attention des tokens déjà
-    lus : sans lui, chaque nouveau mot obligerait à relire tout le texte.
-\end{itemize}
+Pendant le \textbf{prefill}, tous les tokens du prompt passent en même temps dans le modèle. Les
+opérations sont des produits matrice $\times$ matrice : chaque poids chargé depuis la mémoire
+sert à des centaines de calculs, et le GPU peut s'approcher de son pic de calcul. Le TTFT dépend
+donc surtout de la longueur du prompt.
 
-Les leviers s'en déduisent : pour le TTFT, raccourcir le prompt ; pour le TPOT, lire moins
+Pendant le \textbf{decode}, au contraire, le modèle produit un seul token à la fois. On fait des
+produits matrice $\times$ vecteur, où chaque poids lu ne sert qu'une fois : les unités de calcul
+passent leur temps à attendre la mémoire. Le TPOT dépend alors du volume de poids à lire pour
+chaque token. Le \textbf{cache KV}, qui garde les clés et valeurs de l'attention des tokens déjà
+traités, évite de tout recalculer à chaque nouveau mot.
+
+On en déduit les leviers d'optimisation : raccourcir le prompt pour le TTFT ; pour le TPOT, lire moins
 d'octets (quantification, MoE) ou produire plusieurs tokens par lecture (décodage spéculatif).
 
 \subsection{Ce que dit la mesure}
@@ -191,18 +193,19 @@ Qwen3.5-35B-A3B MoE, INT4 & 62,0 & 39 (13\,\%) & 12,5\footnotemark & 0,35 \\
 \end{table}
 \footnotetext{Le profileur impose le mode \emph{eager} (sans CUDA graphs) ; en service normal, le MoE décode en 6,9~ms par token.}
 
-\begin{itemize}
-  \item Les denses se comportent comme prévu : prefill au-delà du point d'équilibre de l'A100
-    ($\sim$450 FLOP par octet lu, contre un seuil de 201), decode près de la bande passante.
-  \item \textbf{Le MoE fait exception, et c'est instructif.} Il n'active que 3 milliards de
-    paramètres par token, mais son prefill n'est pas plus rapide que celui d'un 7B dense. Avec
-    $\sim$500 tokens répartis sur 8 experts parmi 256, chaque expert ne reçoit qu'une quinzaine
-    de tokens : beaucoup de petites multiplications, presque tous les experts lus ($\approx$21~Go),
-    seulement 13\,\% du pic. S'y ajoutent $\sim$40~ms passées hors du GPU. \mev{Un MoE gagne au
-    decode, pas au prefill.}
-\end{itemize}
+Pour les deux modèles denses, la mesure colle à la théorie : le prefill se situe au-delà du point
+d'équilibre de l'A100 ($\sim$450 FLOP par octet lu, pour un seuil de 201) et le decode utilise
+une bonne partie de la bande passante.
 
-\subsection{La preuve par une autre architecture : T4 contre A100}
+Le MoE ne suit pas ce schéma. Comme il n'active que 3 milliards de paramètres par token, on
+pouvait s'attendre à un prefill nettement plus rapide ; or il est aussi long que celui d'un 7B
+dense. Cela s'explique par le routage : les $\sim$500 tokens du prompt sont envoyés chacun vers
+8 experts sur 256, si bien que chaque expert ne reçoit qu'une quinzaine de tokens. Le calcul se
+fragmente en nombreuses petites multiplications, presque tous les experts sont lus
+($\approx$21~Go) et le GPU n'atteint que 13\,\% de son pic. S'y ajoutent $\sim$40~ms passées
+hors du GPU. L'avantage du MoE porte donc sur le decode, et non sur le prefill.
+
+\subsection{Vérification sur un autre GPU : T4 contre A100}
 
 \begin{table}[H]
 \centering
@@ -219,9 +222,9 @@ F1 (Q4\_K\_M) & 59,7 & 60,1 & identique \\
 \caption{Même binaire llama.cpp, mêmes poids (Qwen3.5-9B), même client.}
 \end{table}
 
-Le rapport des TPOT ($\approx$4$\times$) suit celui des bandes passantes (4,9$\times$) :
-\mev{le decode suit la mémoire}, quelle que soit la génération du GPU. La qualité ne change
-pas : l'architecture n'influe que sur la vitesse.
+Le TPOT est environ 4 fois plus lent sur T4, ce qui est proche du rapport des bandes passantes
+(4,9). C'est cohérent avec l'idée que le decode est limité par la mémoire. Les réponses, elles,
+sont les mêmes sur les deux cartes.
 
 % ---------------------------------------------------------------------------
 \section{Phase 1 : explorer modèles, moteurs et briques du RAG}
@@ -239,13 +242,13 @@ charge (figure \code{debit\_charge.png}).}
 \paragraph{Qwen4-35B-A3B, une architecture atypique.} Demandé par le prof, Qwen4 n'existe qu'en
 un seul format (pas de version dense ou plus petite). Ses 57 milliards de paramètres
 « nominaux » se décomposent en un transformer MoE (comme Qwen3.5 : 40 couches dont 30 à
-attention linéaire, 256 experts) \mev{et une table Engram de 20,5 milliards de paramètres} : une
-table de n-grammes qu'on ne multiplie pas ; on y \emph{lit} quelques lignes par token, selon les
-mots qui précèdent.
+attention linéaire, 256 experts) et une table Engram de 20,5 milliards de paramètres. Cette
+table de n-grammes ne sert pas à des multiplications : pour chaque token, le modèle y lit
+quelques lignes en fonction des mots précédents.
 
-Cela pose une vraie question de \mev{partage mémoire CPU / GPU}. Dans llama.cpp, cette table
-reste toujours côté CPU (comme la table d'embeddings) ; seules les lignes lues passent au GPU.
-Ce qui compte, c'est donc \emph{où elle vit côté CPU} :
+Se pose alors la question de l'emplacement de cette table. Dans llama.cpp, elle reste côté CPU, comme la table
+d'embeddings, et seules les lignes lues sont envoyées au GPU. La question est donc de savoir
+d'où le CPU la lit :
 
 \begin{table}[H]
 \centering
@@ -262,17 +265,18 @@ F1 & 68,2 & 68,2 \\
 \end{table}
 
 Par défaut, llama.cpp ne charge pas les tables de plus de 4~Gio et lit leurs lignes sur le
-disque, ici un stockage réseau. Forcer le chargement en RAM (\code{--lazy-mode off}) divise le
-TTFT par 3,7, à réponses identiques. Le GPU, lui, ne voit que 31,5~Go de poids : la table est un
-cas d'école de mémoire « hors GPU » qui coûte cher si on la place mal.
+disque, qui est ici un stockage réseau : c'est ce qui expliquait le TTFT élevé des premières
+mesures. Une fois le chargement en RAM forcé (\code{--lazy-mode off}),
+le TTFT est divisé par 3,7 pour des réponses identiques. Le GPU ne contient alors que 31,5~Go
+de poids.
 
 \subsection{Les briques du RAG}
 
 \paragraph{Recherche vectorielle (FAISS).} Sur nos 2\,067 passages, une recherche exacte sur CPU
 prend 0,2~ms : le GPU n'apporte rien. Pour savoir quand il devient utile, on est monté jusqu'à
-un million de vecteurs : la recherche exacte passe alors de 123~ms sur CPU à \mev{5~ms sur GPU}.
-L'index compressé IVF-PQ descend à 0,24~ms, mais perd 14 points de Recall@1 (0,686 $\to$ 0,548) :
-il échange de la qualité contre de la vitesse, ce qui n'est pas rentable à notre échelle.
+un million de vecteurs : la recherche exacte passe alors de 123~ms sur CPU à 5~ms sur GPU.
+L'index compressé IVF-PQ descend à 0,24~ms, mais perd 14 points de Recall@1 (0,686 $\to$ 0,548).
+À notre échelle, ce compromis n'est pas intéressant.
 (cuVS, la bibliothèque GPU de NVIDIA, demande Python $\geq$ 3.12 : non testé.)
 
 \nathan{Top-k et cache de préfixe (B1), reranker (B3 : échec de bge-reranker, succès de
@@ -283,7 +287,7 @@ MiniLM), embedding (B4), décodage spéculatif MTP (B2). Figure \code{topk\_comp
 
 \subsection{Méthode}
 
-Pour chaque modèle : partir de la référence ($k=3$), changer \mev{un réglage à la fois}, garder
+Pour chaque modèle : partir de la référence ($k=3$), changer un seul réglage à la fois, garder
 ceux qui gagnent, puis les combiner ; refuser toute config qui perd plus de 3 points de F1. On
 retient trois configs : \textbf{pro-TTFT}, \textbf{pro-TPOT} et \textbf{mid} (meilleur bout en
 bout).
@@ -328,17 +332,18 @@ mid & reranker $\to$ 1, MTP 2 & 162 ms & 7,7 ms & \mev{221 ms} & 69,3 & 131 tok/
 \caption{Qwen4, configurations retenues et tenue en charge.}
 \end{table}
 
-\begin{itemize}
-  \item \textbf{Le reranker est le levier du TTFT} : trier 20 candidats coûte 14~ms et fait
-    gagner $\sim$90~ms de prefill. Il améliore \emph{aussi} la qualité. Moins de texte, mais le
-    bon.
-  \item \textbf{Le MTP est le levier du TPOT, mais seulement à faible charge.} À 64 utilisateurs,
-    le GPU est déjà occupé à plein : vérifier les tokens devinés devient du calcul en plus, et le
-    débit s'effondre (327 $\to$ 96 tok/s). Même constat sur Qwen3.5.
-  \item \textbf{Le moteur compte autant que le modèle} : à 64 utilisateurs, vLLM sert 846 tok/s
-    sur Qwen3.5 contre 218 pour llama.cpp \emph{sur le même modèle}. llama.cpp est très bon pour
-    un utilisateur, mais regroupe moins bien les requêtes.
-\end{itemize}
+Le reranker est le réglage qui réduit le plus le TTFT. Trier 20 candidats coûte 14~ms, mais le
+prompt raccourci fait gagner environ 90~ms de prefill. Ce gain de vitesse ne se fait pas au
+détriment de la qualité : le F1 augmente légèrement, car le passage retenu par le reranker est
+plus souvent le bon que celui classé premier par FAISS.
+
+Le MTP réduit le TPOT, mais uniquement à faible charge. À 64 utilisateurs, le GPU est déjà
+saturé : la vérification des tokens proposés ajoute du calcul, et le débit chute de 327 à
+96 tok/s. Le même comportement est observé sur Qwen3.5.
+
+Enfin, le moteur de service a autant d'importance que le modèle. Sur Qwen3.5, à 64 utilisateurs, vLLM sert 846 tok/s
+et llama.cpp 218. llama.cpp est performant avec un seul utilisateur, mais il regroupe moins bien
+les requêtes.
 
 \subsection{Tenue en charge, profilage, partage de la mémoire GPU}
 
@@ -355,20 +360,20 @@ profilage du MTP sous charge, carte des 40 Go de l'A100.}
 
 \subsection{Quantifier nous-mêmes : ce que fait vraiment l'INT4}
 
-\paragraph{Quantifier n'est pas « couper des décimales ».} On remplace chaque poids 16 bits par
+\paragraph{Le principe.} On remplace chaque poids 16 bits par
 un entier sur 4 bits (16 valeurs possibles), avec une échelle partagée par petit bloc. Dans le
 format Q4\_K de llama.cpp, les poids sont groupés par blocs de 32, eux-mêmes regroupés par 8 ;
 chaque bloc a son échelle et son minimum ($\sim$4,5 bits par poids ; 5,1 en moyenne sur le
 fichier, quelques couches sensibles restant en 6 bits). Le modèle passe de 113 à 36~Go, et comme
 le decode est limité par la mémoire, il écrit plus vite.
 
-\paragraph{L'arrondi peut être intelligent : l'imatrix.} Tous les poids ne se valent pas : ceux
-qui multiplient de grosses entrées pèsent plus dans le résultat. On fait donc lire au modèle
-d'origine (BF16) 400 prompts \mev{de notre propre tâche} (SQuAD \emph{train}, au format exact du
+\paragraph{L'imatrix.} Certains poids comptent plus que d'autres : ceux qui multiplient de
+grandes valeurs d'entrée ont plus d'effet sur le résultat. On fait donc lire au modèle
+d'origine (BF16) 400 prompts de notre propre tâche (SQuAD \emph{train}, au format exact du
 pipeline : \code{rag/calib.py}), et \code{llama-imatrix} mesure la taille moyenne des entrées de
 chaque colonne de poids. \code{llama-quantize} choisit ensuite les échelles qui minimisent
-l'erreur \emph{pondérée} par cette importance. C'est de l'inférence, pas de l'entraînement :
-aucun poids n'apprend.
+l'erreur pondérée par cette importance. Il n'y a pas d'entraînement à cette étape : le modèle
+fait seulement de l'inférence, et aucun poids n'est modifié.
 
 \begin{table}[H]
 \centering
@@ -384,13 +389,10 @@ Maison, arrondi naïf & 64,5 & 43,6 & 9,3 ms \\
 \caption{Quantification maison de Qwen4.}
 \end{table}
 
-\begin{itemize}
-  \item \textbf{La calibration vaut 5 points de F1.} C'est elle, plus que le format, qui fait la
-    qualité de l'INT4.
-  \item Calibrer sur la tâche fait au moins aussi bien qu'un preset générique (+1,6 F1, dans la
-    marge de 195 questions).
-  \item La vitesse est la même pour les trois : même format, même taille.
-\end{itemize}
+Entre l'arrondi naïf et la version calibrée, l'écart est de 5 points de F1, pour un fichier de
+même format et de même taille (la vitesse est donc la même). Notre calibration sur SQuAD fait
+un peu mieux que le preset générique (+1,6 F1), mais avec 195 questions cet écart reste dans
+le bruit : on retient surtout qu'elle fait au moins aussi bien.
 
 \nathan{Côté Qwen3.5 : W4A16 naïf contre GPTQ calibré sur les mêmes prompts (llm-compressor).
 GPTQ est l'équivalent de l'imatrix, en plus poussé : après avoir arrondi une colonne de poids,
@@ -399,19 +401,20 @@ il corrige les suivantes pour compenser l'erreur. Figure \code{phase3\_quant\_ma
 \paragraph{Ce qu'on comprend en croisant les deux modèles.} Sur Qwen3.5, l'arrondi naïf ne coûte
 presque rien (F1 78,4 contre 79,5) ; sur Qwen4, il coûte 5 points. La différence : côté Qwen3.5,
 seuls les experts ont été arrondis, l'attention est restée en BF16 ; notre Q4\_K\_M, lui, arrondit
-tout, attention comprise. \mev{L'attention est la partie fragile, les experts encaissent bien
-l'INT4.} La calibration compte surtout quand on quantifie l'attention.
+tout, attention comprise. Notre interprétation : les experts supportent bien l'INT4, et c'est
+l'attention qui est sensible. La calibration compte donc surtout quand on quantifie aussi
+l'attention. Cette hypothèse reste à confirmer par une expérience dédiée.
 
 \subsection{Fine-tuning LoRA : spécialiser sans tout réentraîner}
 
-\paragraph{Le principe.} Réentraîner 35 milliards de poids est hors de portée. Avec \textbf{LoRA},
+\paragraph{Le principe de LoRA.} Réentraîner les 35 milliards de poids du modèle est hors de portée de nos moyens de calcul. Avec \textbf{LoRA},
 on gèle tous les poids $W$ et on ajoute, à côté de certaines matrices, deux petites matrices $A$
 et $B$ de rang $r=16$ : la couche calcule
 \[ y = Wx + \tfrac{\alpha}{r}\,BAx \qquad (\alpha = 32), \]
 et seules $A$ et $B$ apprennent (11,3 millions de paramètres, 0,02\,\% du modèle). On les greffe
-sur \mev{l'attention seulement} (100 matrices) : on veut apprendre au modèle \emph{où regarder
-dans le contexte} et \emph{comment répondre}, pas lui ajouter des connaissances (stockées dans
-les experts, qui restent gelés).
+uniquement sur l'attention (100 matrices). L'objectif est d'apprendre au modèle où chercher dans
+le contexte et sous quelle forme répondre, sans lui ajouter de connaissances : celles-ci sont
+principalement stockées dans les experts, qui restent gelés.
 
 \paragraph{Les données.} 1\,000 questions de SQuAD \emph{train}, au format exact du pipeline : le
 bon passage mélangé à deux passages tirés au hasard, comme un top-3 FAISS. La perte n'est
@@ -419,11 +422,12 @@ calculée que sur les tokens de la réponse.
 
 \paragraph{Pourquoi pas QLoRA} (modèle chargé en 4 bits pour économiser la mémoire). Dans Qwen4,
 les 256 experts de chaque couche sont stockés en un seul tenseur 3D, que bitsandbytes ne sait
-pas compresser : $\sim$90\,\% des poids resteraient en BF16. On a donc fait du LoRA sur le
+pas compresser : $\sim$90\,\% des poids resteraient en BF16. Le LoRA a donc été appliqué au
 modèle BF16, réparti \emph{à la main} : couches 0 à 19 sur un A100, 20 à 39 sur l'autre (32,7 et
 32,6~Gio), la table Engram (41~Go) en RAM.
 
-\paragraph{Ce que la mise au point nous a appris} (trois échecs avant le bon run, documentés) :
+\paragraph{La mise au point.} Trois essais ont échoué avant le run final (détails dans
+\code{docs/JOURNAL.md}) :
 \begin{itemize}
   \item la configuration de Qwen4 numérote ses couches à partir de 1 : notre règle « Engram en
     RAM » visait la mauvaise couche, et la table (38~Gio d'un bloc) partait sur le GPU ;
@@ -437,7 +441,7 @@ modèle BF16, réparti \emph{à la main} : couches 0 à 19 sur un A100, 20 à 39
 
 \paragraph{La chaîne complète} tient dans un job de 1~h~08 sur le disque local du nœud :
 téléchargement (5~min~30), entraînement (26~min, 1,6~s par question), fusion de $BA$ dans les
-poids d'origine, conversion au format GGUF, puis \mev{notre INT4 avec notre imatrix}.
+poids d'origine, conversion au format GGUF, puis quantification INT4 avec notre imatrix.
 
 \begin{table}[H]
 \centering
@@ -453,25 +457,27 @@ avec LoRA, config mid & \mev{82,7} & 77,4 & -- & \mev{197 ms} \\
 \caption{Fine-tuning LoRA de Qwen4 (195 questions de \emph{validation}, d'articles absents de l'entraînement).}
 \end{table}
 
-\begin{itemize}
-  \item \textbf{Le gain vient surtout du format.} Le modèle répondait juste, mais en phrases
-    (« The British East India Company was established in 1599. ») ; il a appris à donner
-    l'extrait exact (« 1599 »). L'EM, qui exige le mot pour mot, gagne donc deux fois plus que
-    le F1.
-  \item Des réponses trois fois plus courtes, c'est aussi \mev{moins de tokens à générer} :
-    $-58$~ms de bout en bout. Le fine-tuning est ici une optimisation de latence autant que de
-    qualité.
-  \item \textbf{Ce n'est pas du par cœur} : les articles de test n'ont jamais été vus. C'est une
-    spécialisation à la tâche.
-  \item \textbf{Ce qu'on perd : l'abstention.} Les réponses à F1 nul passent de 20 à 27. Avant,
-    quand la recherche ratait le bon passage, le modèle répondait « le contexte ne le dit pas » ;
-    après, il donne toujours un extrait, parfois inventé (« Huguenot Memorial Bridge » pour une
-    église). SQuAD v1.1 n'a que des questions dont la réponse est dans le texte : le modèle a
-    désappris à se taire. Pour un vrai service, il faudrait ajouter des questions sans réponse
-    (SQuAD 2.0).
-  \item La courbe de perte, bruitée (moyenne sur 16 questions) et partie déjà basse, ne
-    permettait pas de conclure : seule l'évaluation sur la validation tranche.
-\end{itemize}
+La comparaison des réponses une à une montre que le gain provient surtout de la forme. Avant le
+fine-tuning, le modèle répondait souvent correctement, mais par une phrase complète (« The
+British East India Company was established in 1599. ») ; après, il ne donne plus que l'extrait
+attendu (« 1599 »). C'est pourquoi l'EM, qui exige la réponse mot pour mot, progresse deux fois
+plus que le F1. Les questions de test étant issues d'articles absents de l'entraînement, il ne
+s'agit pas d'un apprentissage par cœur des réponses.
+
+Les réponses étant trois fois plus courtes, le nombre de tokens à générer diminue d'autant, ce
+qui réduit la latence de bout en bout de 58~ms.
+
+Le fine-tuning a toutefois un effet négatif : le nombre de réponses à F1 nul passe de 20 à 27.
+Avant, lorsque la recherche ne trouvait pas le bon passage, le modèle indiquait que le contexte
+ne contenait pas la réponse. Après, il fournit systématiquement un extrait, même erroné
+(« Huguenot Memorial Bridge » pour une question portant sur une église). Cela s'explique
+vraisemblablement par les données : dans SQuAD v1.1, la réponse figure toujours dans le texte,
+et le modèle n'a donc vu aucun exemple où il fallait s'abstenir. L'ajout de questions sans
+réponse (SQuAD 2.0, par exemple) permettrait de corriger ce biais.
+
+Enfin, la courbe de perte s'est révélée peu informative : bruitée (moyenne sur 16 questions) et
+déjà basse dès le début, elle ne permettait pas de juger l'apprentissage. Seule l'évaluation sur
+le jeu de validation a permis de conclure.
 
 \nathan{Fine-tuning de Qwen3.5 (fusion directe dans le modèle INT4, \code{--enable-lora}
 incompatible avec Marlin, gain plus faible car Qwen3.5 était déjà concis, abstention). Figure
@@ -493,9 +499,10 @@ Qwen4, llama.cpp & mid (reranker $\to$ 1, MTP 2) & 82,7 & 77,4 & 197 ms & 1 A100
 \caption{Meilleures configurations après quantification maison et fine-tuning.}
 \end{table}
 
-Qwen3.5 sur vLLM reste devant (+3,1 F1, environ 2$\times$ plus rapide) : l'écart de vitesse vient
-surtout du moteur (section 5.2), celui de qualité du modèle. À un utilisateur, les deux tiennent
-largement les cibles. Sous charge, la différence de moteur devient décisive : à 64 utilisateurs,
+Qwen3.5 sur vLLM reste devant (+3,1 F1, environ 2$\times$ plus rapide). D'après nos mesures,
+l'écart de vitesse vient surtout du moteur (section 5.2) et l'écart de qualité, du modèle. Avec
+un seul utilisateur, les deux respectent largement les cibles. Sous charge, c'est le moteur qui
+fait la différence : à 64 utilisateurs,
 Qwen4 sur llama.cpp dépasse les 50~ms de TPOT (175~ms en pro-TTFT), Qwen3.5 sur vLLM reste en
 dessous (35,7~ms en mid).
 
@@ -509,17 +516,17 @@ INT4 (GPTQ calibré sur la tâche) dans vLLM, avec un reranker qui n'envoie qu'u
 adaptateur LoRA fusionné. Le MTP seulement si la charge reste faible.
 
 \paragraph{Ce que le projet nous a appris.}
-\begin{enumerate}
-  \item \textbf{Mesurer avant d'optimiser.} Les intuitions se sont souvent révélées fausses : le
-    MoE n'accélère pas le prefill, le cache de préfixe ne sert presque à rien dans un RAG, le
-    cache KV en 8 bits n'apporte rien sur des prompts courts.
-  \item \textbf{Le premier levier du TTFT est d'envoyer moins de texte, mais le bon}
-    (reranker) : il améliore à la fois la vitesse et la qualité, sur les deux modèles et les
-    deux moteurs.
-  \item \textbf{L'INT4 bien fait ne coûte rien}, à condition de calibrer, surtout l'attention.
-  \item \textbf{Un petit fine-tuning change beaucoup le format} des réponses, donc la latence,
-    mais il apprend aussi les biais du jeu de données (ici : toujours répondre).
-\end{enumerate}
+Plusieurs hypothèses de départ ont été contredites par la mesure : le MoE n'accélère pas le
+prefill, le cache de préfixe n'apporte presque rien dans un RAG, et le cache KV en 8 bits est
+inutile avec des prompts aussi courts. Ces résultats montrent l'intérêt de mesurer chaque
+réglage avant de le retenir.
+
+Le reranker s'est révélé le réglage le plus efficace : il améliore à la fois la vitesse et la
+qualité, sur les deux modèles et les deux moteurs. La quantification INT4 n'entraîne pas de
+perte de qualité, à condition d'être calibrée, en particulier lorsque l'attention est elle aussi
+quantifiée. Enfin, un fine-tuning sur seulement 1\,000 exemples modifie fortement la forme des
+réponses, et donc la latence ; il reproduit en revanche les biais du jeu de données, ici la
+tendance à toujours fournir une réponse.
 
 \paragraph{Limites.} Un seul jeu de données, au corpus petit (2\,067 passages) ; 195 questions
 de test (un écart de 1 à 2 points de F1 est dans le bruit) ; versions logicielles bloquées par
