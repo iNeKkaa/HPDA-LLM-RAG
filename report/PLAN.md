@@ -8,7 +8,7 @@ figures du lot B6 (`docs/figures/`).
 ## 1. Introduction (1 page)
 - Le besoin : assistant questions-réponses interactif. TTFT p95 < 1 s, TPOT p95 < 50 ms,
   1 à 64 utilisateurs, qualité égale ou meilleure.
-- La demande du prof : priorité au TTFT. Recall@k comme métrique de la recherche.
+- Priorité au TTFT. Recall@k comme métrique de la recherche.
 - Annonce du plan.
 
 ## 2. Le système mesuré et la méthode (2-3 pages)
@@ -35,7 +35,7 @@ figures du lot B6 (`docs/figures/`).
   d'ordonnancement.
 - Qwen4 : la table Engram, disque contre RAM.
 
-## 5. Raccourcir le chemin du premier mot (3-4 pages) — le cœur de la demande du prof
+## 5. Raccourcir le chemin du premier mot (3-4 pages)
 - Synthèse du TTFT perçu par variante (figure en barres empilées).
 - Le nombre de passages k : Recall@k, TTFT, F1 (lot B1).
 - Le reranker : envoyer moins de contexte mais plus pertinent. bge (échec), MiniLM, Qwen3

@@ -63,7 +63,7 @@ TTFT du LLM seul, sans le RAG) :
 - **L'INT4 ne coûte rien en qualité sur ce MoE** (F1 à ± 1 point du BF16), et tient sur 1 GPU.
 - Le BF16 sur 2 GPU a un TTFT doublé (communication entre GPU à chaque couche).
 - W8A8 : le serveur vLLM meurt au démarrage (job 12685533), cause à lire dans le `.err`.
-- Ce sont des presets : la quantification maison demandée par le prof reste à faire sur Qwen3.5.
+- Ce sont des presets : la quantification maison reste à faire sur Qwen3.5.
 
 ### Python 3.14 sur FT3 : le blocage « Python 3.10 » était faux
 
@@ -79,7 +79,7 @@ GPU : 780 Go (`$TMPDIR`, effacé en fin de job).
 
 ### Quantification maison de Qwen4 (`slurm/quantize_qwen4.slurm`)
 
-Demande du prof : quantifier nous-mêmes en INT4 au lieu du preset unsloth. Point de départ :
+Objectif : quantifier nous-mêmes en INT4 au lieu du preset unsloth. Point de départ :
 le GGUF BF16 (112,8 Go : transformer 71,8 + table Engram 41,0). Trois versions Q4_K_M comparées :
 sans imatrix (arrondi naïf), avec **notre imatrix** (400 prompts RAG au format du pipeline, tirés
 de SQuAD *train* : `rag/calib.py`), et le preset unsloth UD-Q4_K_M (leur imatrix + précision
@@ -277,7 +277,7 @@ Autre mesure liée (lot B1) : de 1 à 10 passages, le TPOT ne bouge que de 3 à 
 12,8 ms ; MoE : 6,9 → 7,2 ms) alors que le TTFT est multiplié par 5. Le KV cache du contexte
 (~56 Ko par token pour le 7B, < 100 Mo) pèse moins de 1 % des octets relus à chaque token.
 
-### Passage du prof
+### Point d'étape : priorités
 
 - Métrique de recherche : **Recall@k** (déjà mesurée : Recall@1/5/10 et MRR ; le lot top-k
   donne Recall@k en fonction de k).
@@ -314,7 +314,7 @@ la baseline.
 | Qwen3.5-27B INT4, vLLM | 228 ms | 19 ms (9 %) | 209 ms | 398 ms | 0,36× | 75,6 |
 | Qwen3.5-9B Q4_K_M, llama.cpp, T4 | 617 ms | 9 ms (2 %) | 608 ms | 928 ms | 0,15× | 60,1 |
 
-Ce qu'on en retient (réponse à la remarque du prof sur le speedup) :
+Ce qu'on en retient (à propos du speedup) :
 - **Pour le premier mot, la baseline est déjà la meilleure** (62 ms perçus). Le prefill est
   limité par le calcul et transformers fait déjà de bons GEMM cuBLAS : vLLM n'y gagne rien
   (54 → 51 ms). vLLM accélère le décodage (22,2 → 12,6 ms par token), pas le premier token.
@@ -381,7 +381,7 @@ Lu dans `config.json` et `model.safetensors.index.json` (Qwen/Qwen4-35B-A3B) :
   - Sur disque, la latence **baisse au fil du run** (TTFT à 1 utilisateur : 1 173, puis
     313, puis 280 ms d'un run à l'autre) : le cache de pages du système se remplit peu à
     peu avec les lignes déjà lues. Le pipeline, passé en premier, en paie le prix fort.
-  - En RAM : **TTFT 3,7× plus court, TPOT 2,5× plus court**. Réponse à la question du prof :
+  - En RAM : **TTFT 3,7× plus court, TPOT 2,5× plus court**. Pourquoi Qwen4 est si lourd :
     Qwen4 « pèse » 57B paramètres, mais 20,5B sont une table qu'on consulte (quelques
     lignes par token) au lieu de la calculer. Elle n'a pas besoin d'être sur le GPU, il
     suffit qu'elle soit en RAM : 11,5 Go de RAM CPU, 0 Go de GPU en plus.
@@ -406,7 +406,7 @@ plus bas pourquoi ils sont équivalents) :
 | 5 | 0,908 | 909 | 99 ms | 144 ms | 79,6 |
 | 10 | 0,923 | 1 756 | 126 ms | 180 ms | 79,6 |
 
-- C'est le compromis du prof en chiffres : plus de passages = meilleur Recall@k, mais prompt
+- C'est le compromis attendu, en chiffres : plus de passages = meilleur Recall@k, mais prompt
   plus long, donc TTFT plus long. Au-delà de k = 3 à 5 le F1 ne bouge plus (le bon passage
   est déjà là 87 à 91 % du temps) alors que le TTFT continue de monter. **k = 3 reste le
   bon choix pour le TTFT** ; k = 5 gagne +1 point de F1 pour +9 ms de bout en bout.
@@ -466,7 +466,7 @@ paramètres, aussi plus rapide) ; relance à faire (`./slurm/run_rerank.sh`,
 tags `vllm-moe-int4-rerank*-minilm`). Leçon : un modèle « connu » se vérifie sur ses
 propres données avant d'être mis dans la chaîne.
 
-**Reranker Qwen (demande du prof), test rapide** (job 12662470, log
+**Reranker Qwen, test rapide** (job 12662470, log
 `logs/rerank_test_qwen_12662470.out`). 200 questions, mêmes 20 candidats FAISS, GPU A100,
 FP16, chargés par `rag/reranker.py` (CrossEncoder). Temps = reclasser 20 candidats, p50.
 
@@ -514,7 +514,7 @@ en une seule passe. MoE INT4 sur vLLM :
   sont rejetés et le travail de vérification est perdu (débit −30 % à 64 utilisateurs).
   Sous forte charge, le GPU est déjà occupé par le batching : le speculative decoding
   sert surtout à faible charge.
-- Pour l'objectif du prof (répondre vite au premier utilisateur) : MTP aide la vitesse de
+- Pour l'objectif (répondre vite au premier utilisateur) : MTP aide la vitesse de
   génération, pas le premier token.
 
 ### Profilage vLLM : où va le temps GPU (`results/profiling/`, `python -m rag.roofline`)

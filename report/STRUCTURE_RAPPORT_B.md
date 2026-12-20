@@ -18,12 +18,12 @@ Chaque section suit la règle du groupe : **poser une question précise, expliqu
 
 - **Le problème posé** : l'objectif n'est pas de construire une interface web, mais d'optimiser la chaîne complète d'exécution GPU d'un pipeline RAG sur un nœud de calcul.
 - **Le scénario visé et ses contraintes mesurables** :
-  - **Réactivité** : `TTFT perçu p95 < 1 s` (priorité donnée par le professeur au temps avant le premier mot).
+  - **Réactivité** : `TTFT perçu p95 < 1 s` (priorité au temps avant le premier mot).
   - **Fluidité** : `TPOT p95 < 50 ms`.
   - **Montée en charge** : `1 → 64 utilisateurs` simultanés.
   - **Empreinte mémoire** : tout le pipeline (`embedding + FAISS + reranker + LLM + KV cache`) doit cohabiter sur **1× A100-PCIE-40GB** (`≤ 40 Go`).
   - **Qualité** : ne pas dégrader la recherche (`Recall@k`, `MRR`) ni la réponse (`EM / F1`, garde-fou `F1 ≥ F1_réf − 3`).
-- **Demandes spécifiques du professeur intégrées au cheminement** :
+- **Points clés intégrés au cheminement** :
   1. Priorité au **TTFT perçu** et suivi de **Recall@k**.
   2. Étude comparative de **Qwen4-35B-A3B** (table Engram en RAM CPU) face à **Qwen3.5-35B-A3B**.
   3. **Quantification maison en INT4** calibrée sur notre tâche (au lieu de se limiter aux presets téléchargés).
@@ -146,7 +146,7 @@ Chaque section suit la règle du groupe : **poser une question précise, expliqu
   - **GPTQ-Int4 vs AWQ-Int4 (`1×A100`)** : `GPTQ-Int4` garde la qualité du BF16 et devance légèrement `AWQ` en TPOT (`6,9` vs `7,1 ms`) et en F1 reranké (`80,5` vs `79,2`).
   - **INT8 W8A8 (`RedHatAI`)** : incompatibilité Pydantic documentée sous `vLLM 0.19.1` (`actorder: static` sur stratégie `channel`).
 
-### 6.2 Quantification INT4 maison calibrée sur SQuAD *train* (demande du prof)
+### 6.2 Quantification INT4 maison calibrée sur SQuAD *train*
 - Explication pédagogique simple :
   - Comment fonctionnent les noyaux **Marlin W4A16** (`4 bits` en VRAM par groupes de `128`, déquantification à la volée dans les registres GPU en 16 bits → même vitesse matérielle quelle que soit la calibration).
   - Comparaison des approches A & B calibrées avec les mêmes prompts RAG SQuAD *train* (`rag/calib.py`) :

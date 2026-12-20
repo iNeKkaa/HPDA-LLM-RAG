@@ -99,7 +99,7 @@ qualité.
 \toprule
 Critère & Cible & Pourquoi \\
 \midrule
-TTFT perçu p95 (premier mot, recherche comprise) & $<1$~s & priorité fixée par l'enseignant : c'est ce que l'utilisateur ressent \\
+TTFT perçu p95 (premier mot, recherche comprise) & $<1$~s & critère prioritaire : c'est ce que l'utilisateur ressent \\
 TPOT p95 (temps entre deux mots) & $<50$~ms & lecture fluide, plus rapide que la lecture humaine \\
 Charge & 1 à 64 utilisateurs & un service réel, pas une démonstration \\
 Qualité & Recall@k, EM, F1 & au moins égaux : optimiser sans dégrader \\
@@ -110,8 +110,7 @@ Qualité & Recall@k, EM, F1 & au moins égaux : optimiser sans dégrader \\
 
 Le projet s'est déroulé en trois phases : (1) explorer les modèles, moteurs et briques
 du RAG autour d'une référence ; (2) chercher méthodiquement trois configurations par
-modèle (meilleur TTFT, meilleur TPOT, compromis) et les tester sous charge ; (3) à la
-demande de l'enseignant, quantifier nous-mêmes les modèles en INT4 puis les spécialiser par
+modèle (meilleur TTFT, meilleur TPOT, compromis) et les tester sous charge ; (3) quantifier nous-mêmes les modèles en INT4 puis les spécialiser par
 fine-tuning LoRA. Les deux modèles, Qwen3.5-35B-A3B sur vLLM et Qwen4-35B-A3B sur llama.cpp,
 ont été étudiés en parallèle avec la même méthode.
 
@@ -261,7 +260,7 @@ charge (figure debit\_charge.png).}
 
 \arediger{Qwen3.5-9B, 27B et 35B-A3B : pourquoi le MoE (F1 78,5, 6,9 ms/token).}
 
-Qwen4-35B-A3B, demandé par l'enseignant, a une architecture atypique. Il n'existe qu'en
+Qwen4-35B-A3B a une architecture atypique. Il n'existe qu'en
 un seul format (pas de version dense ou plus petite). Ses 57 milliards de paramètres
 « nominaux » se décomposent en un transformer MoE (comme Qwen3.5 : 40 couches dont 30 à
 attention linéaire, 256 experts) et une table Engram de 20,5 milliards de paramètres. Cette
