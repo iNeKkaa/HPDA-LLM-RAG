@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phase 2, Qwen4 (session A). Pipeline RAG seul (1 utilisateur, 195 questions mesurées),
+# Phase 2, Qwen4. Pipeline RAG seul (1 utilisateur, 195 questions mesurées),
 # aucun téléchargement nécessaire.
 #   ./slurm/run_qwen4_configs.sh 1   série 1 : un réglage à la fois par rapport à la référence
 #   ./slurm/run_qwen4_configs.sh 2   série 2 : combinaisons des réglages gagnants de la série 1

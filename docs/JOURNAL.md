@@ -20,9 +20,9 @@ Les chiffres viennent de `results/` (A100-PCIE-40GB, FT3).
 
 ## 17 décembre 2026
 
-### Moteur ou modèle ? Séparer les deux écarts (session A)
+### Moteur ou modèle ? Séparer les deux écarts
 
-Le résumé de la phase 2 Qwen3.5 (session B) compare « Qwen3.5 + vLLM » à « Qwen4 + llama.cpp »
+Le résumé de la phase 2 Qwen3.5 compare « Qwen3.5 + vLLM » à « Qwen4 + llama.cpp »
 (4,6× de débit à 64 utilisateurs). Cela mélange deux causes. La mesure de la phase 1 du même
 Qwen3.5 sous llama.cpp les sépare (test de charge, prompts de 700 tokens, tok/s, médiane de 3 runs) :
 
@@ -35,15 +35,15 @@ Qwen3.5 sous llama.cpp les sépare (test de charge, prompts de 700 tokens, tok/s
 
 - **À même modèle, vLLM débite ~4× plus que llama.cpp sous charge** : batching continu sur
   KV cache paginé, noyaux INT4 Marlin pour les experts, CUDA graphs (sans eux, TPOT ×10 : config
-  `eager` de la session B). llama.cpp vise 1 utilisateur : slots fixes, noyaux GGUF moins efficaces
+  `eager` du profilage de Qwen3.5). llama.cpp vise 1 utilisateur : slots fixes, noyaux GGUF moins efficaces
   en décodage groupé. À 1 utilisateur l'écart est faible (TPOT 7,6 contre 7,0 ms).
 - **À même moteur, Qwen4 n'est que ~14 % sous Qwen3.5.** L'écart des courbes vient surtout du
   moteur, et Qwen4 n'avait pas le choix : vLLM 0.19.1 ne le prend pas en charge.
 - **L'écart de qualité, lui, vient du modèle** : F1 68,2 (Qwen4) contre 78,8 (Qwen3.5), même moteur.
-- Les deux sessions arrivent aux mêmes conclusions sur deux moteurs (reranker → 1 passage = levier
+- Les deux modèles mènent aux mêmes conclusions sur deux moteurs (reranker → 1 passage = levier
   TTFT et qualité ; le MTP gagne à 1 utilisateur et s'effondre sous charge ; prompt court = débit).
 
-### Phase 2 Qwen3.5, étape 5 (session B) : combinaisons autour de k = 2 et formats de poids
+### Phase 2 Qwen3.5, étape 5 : combinaisons autour de k = 2 et formats de poids
 
 Combinaisons (`results/configs_qwen35.jsonl`, 1 utilisateur) : `large-rr5-k1` (bge-large +
 reranker 5 → 1) donne le meilleur F1 de toutes les configs, **82,8**, pour 81 ms de TTFT perçu ;
@@ -63,7 +63,7 @@ TTFT du LLM seul, sans le RAG) :
 - **L'INT4 ne coûte rien en qualité sur ce MoE** (F1 à ± 1 point du BF16), et tient sur 1 GPU.
 - Le BF16 sur 2 GPU a un TTFT doublé (communication entre GPU à chaque couche).
 - W8A8 : le serveur vLLM meurt au démarrage (job 12685533), cause à lire dans le `.err`.
-- Ce sont des presets : la quantification maison demandée par le prof reste à faire côté B.
+- Ce sont des presets : la quantification maison demandée par le prof reste à faire sur Qwen3.5.
 
 ### Python 3.14 sur FT3 : le blocage « Python 3.10 » était faux
 
@@ -155,7 +155,7 @@ Ce que contient Qwen4 (`model.safetensors.index.json`) : 40 blocs, dont 30 à at
 
 ## 16 décembre 2026
 
-### Phase 2, Qwen4 sur llama.cpp : recherche des trois configs (session A)
+### Phase 2, Qwen4 sur llama.cpp : recherche des trois configs
 
 Méthode (README, « Phase 2 ») : pipeline seul, 1 utilisateur, 195 questions ; référence
 remesurée dans la même série ; un réglage à la fois (série 1), puis combinaisons (séries 2
@@ -256,7 +256,7 @@ relus par token : ~4,4 Go (MoE INT4), ~14 Go (7B BF16), ~5 Go estimés pour un 7
 quantification égale, l'écart de TPOT pourrait être faible, et l'avantage du MoE serait
 surtout la qualité (F1 78 contre 74). Le lot B5 (7B INT4 / INT8 dans vLLM) tranche.
 
-**Résultat du lot B5 (session B, `results/pipeline_quant7b.jsonl`, `results/bench/vllm-7b-int*`)** :
+**Résultat du lot B5 (`results/pipeline_quant7b.jsonl`, `results/bench/vllm-7b-int*`)** :
 
 | 1 utilisateur (pipeline) | 7B BF16 | 7B INT8 (GPTQ) | 7B INT4 (AWQ) | MoE INT4 |
 |---|---|---|---|---|
@@ -394,7 +394,7 @@ Lu dans `config.json` et `model.safetensors.index.json` (Qwen/Qwen4-35B-A3B) :
   - Tag `llamacpp-qwen4-q4km-engram-cpu` = run « sur disque » (nom donné avant de
     découvrir le mode lazy) ; `llamacpp-qwen4-q4km-engram-ram` = run en RAM.
 
-### Lot B1 (session B) : nombre de passages k (`results/pipeline_topk_prefix.jsonl`)
+### Lot B1 : nombre de passages k (`results/pipeline_topk_prefix.jsonl`)
 
 MoE INT4 sur vLLM, 1 utilisateur, 195 questions (moyenne des runs « on » et « off », voir
 plus bas pourquoi ils sont équivalents) :
@@ -418,7 +418,7 @@ plus bas pourquoi ils sont équivalents) :
   modèles hybrides (attention linéaire) comme Qwen3.5, quelle que soit l'option. Pour
   mesurer le cache de préfixe, il faudrait un modèle à attention classique (Qwen2.5-7B).
 
-**Repris en session A sur Qwen2.5-7B** (vLLM, cache bien actif cette fois :
+**Repris sur Qwen2.5-7B** (vLLM, cache bien actif cette fois :
 `enable_prefix_caching=True` contre `False` dans les logs) :
 
 | k | Tokens de prompt | TTFT p50, cache activé | TTFT p50, désactivé | Bout en bout p50 (activé) | F1 |
@@ -439,7 +439,7 @@ plus bas pourquoi ils sont équivalents) :
   TTFT de 72 ms (contre 98 ms pour le MoE). TTFT perçu ≈ 16 + 72 = 88 ms.
 - Comme pour le MoE, au-delà de k = 5 le F1 ne monte plus et le TTFT double.
 
-### Lot B3 (session B) : reranker (`results/pipeline_rerank.jsonl`)
+### Lot B3 : reranker (`results/pipeline_rerank.jsonl`)
 
 1er run avec **bge-reranker-base** (MoE INT4 sur vLLM, top 3 gardés parmi N candidats) :
 
@@ -462,11 +462,11 @@ questions, mêmes 20 candidats FAISS) :
 
 Cause exacte non trouvée (modèle peu adapté à SQuAD, ou chargement incorrect par
 transformers 5.20). Le reranker par défaut est maintenant ms-marco-MiniLM-L6-v2 (22M
-paramètres, aussi plus rapide) ; relance à faire par la session B (`./slurm/run_rerank.sh`,
+paramètres, aussi plus rapide) ; relance à faire (`./slurm/run_rerank.sh`,
 tags `vllm-moe-int4-rerank*-minilm`). Leçon : un modèle « connu » se vérifie sur ses
 propres données avant d'être mis dans la chaîne.
 
-**Reranker Qwen (demande du prof), test rapide session A** (job 12662470, log
+**Reranker Qwen (demande du prof), test rapide** (job 12662470, log
 `logs/rerank_test_qwen_12662470.out`). 200 questions, mêmes 20 candidats FAISS, GPU A100,
 FP16, chargés par `rag/reranker.py` (CrossEncoder). Temps = reclasser 20 candidats, p50.
 
@@ -487,7 +487,7 @@ une demi-seconde. Conclusion : les rerankers Qwen sont les plus précis, mais tr
 le TTFT ; pour « répondre vite », le petit cross-encoder gagne. À confirmer dans le pipeline
 complet (MoE, `TOPK=1`, mesure du TTFT perçu et du F1).
 
-### Lot B2 (session B) : speculative decoding MTP (`results/pipeline_spec.jsonl`)
+### Lot B2 : speculative decoding MTP (`results/pipeline_spec.jsonl`)
 
 Qwen3.5 embarque une tête MTP qui propose 1 ou 3 tokens d'avance ; le modèle les vérifie
 en une seule passe. MoE INT4 sur vLLM :

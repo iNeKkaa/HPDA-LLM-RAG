@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phase 2, Qwen3.5-35B-A3B (session B) : série 1, un réglage à la fois par rapport à la référence.
+# Phase 2, Qwen3.5-35B-A3B : série 1, un réglage à la fois par rapport à la référence.
 # Pipeline RAG seul (1 utilisateur, 195 questions mesurées), aucun téléchargement nécessaire.
 # Résultats : results/configs_qwen35.jsonl et results/answers/vllm-moe-int4-*.jsonl
 # Après coup : python -m rag.configs results/configs_qwen35.jsonl --ref vllm-moe-int4-ref

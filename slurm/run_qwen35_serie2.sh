@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phase 2, Qwen3.5-35B-A3B (session B) : série 2, combinaisons des réglages gagnants.
+# Phase 2, Qwen3.5-35B-A3B : série 2, combinaisons des réglages gagnants.
 # Pipeline RAG seul (1 utilisateur, 195 questions mesurées), aucun téléchargement nécessaire.
 # Résultats ajoutés dans : results/configs_qwen35.jsonl
 # Après coup : python -m rag.configs results/configs_qwen35.jsonl --ref vllm-moe-int4-ref

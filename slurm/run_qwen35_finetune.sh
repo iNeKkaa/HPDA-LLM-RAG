@@ -1,5 +1,5 @@
 #!/bin/bash
-# Chaîne directe Phase 3 fine-tuning LoRA Qwen3.5 (alignée sur N=1000 d'Antoine, commit 71f99d0) :
+# Chaîne directe Phase 3 fine-tuning LoRA Qwen3.5 (mêmes réglages que le fine-tuning de Qwen4, N=1000) :
 #   1. entraînement N=1000 sur NVMe local (~1h30) + fusion directe dans gptq-squad ;
 #   2. évaluation vLLM fusionné + LoRA dynamique dans results/finetune_qwen35.jsonl.
 set -e

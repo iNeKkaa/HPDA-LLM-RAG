@@ -57,12 +57,3 @@ figures du lot B6 (`docs/figures/`).
 - Comment reproduire (commandes SLURM, `python -m rag.summarize`).
 - Tableaux complets.
 
-## Répartition proposée
-| Partie | Qui | Dépend de |
-|---|---|---|
-| 1, 2, 3 | Antoine | rien, à écrire dès maintenant |
-| 4 | Antoine | rien |
-| 5 | Antoine + collègue | lots B3, B4 (résultats) |
-| 6 | Antoine | rien |
-| 7 | ensemble | tout |
-| Figures | collègue | lot B6 |

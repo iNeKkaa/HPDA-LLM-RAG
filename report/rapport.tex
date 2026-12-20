@@ -31,10 +31,10 @@
 \setlist{itemsep=2pt,topsep=4pt}
 \renewcommand{\arraystretch}{1.15}
 
-% Parties à rédiger par Nathan (à retirer quand elles sont écrites)
-\newcommand{\nathan}[1]{%
+% Parties encore à rédiger (encadré à remplacer par le texte)
+\newcommand{\arediger}[1]{%
   \par\noindent\fcolorbox{orange!70!black}{orange!8}{%
-    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{[Nathan]} #1}}\par\medskip}
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{[À rédiger]} #1}}\par\medskip}
 
 \newcommand{\mev}{\textbf}   % mise en valeur d'un chiffre
 \newcommand{\code}[1]{\texttt{#1}}
@@ -231,13 +231,13 @@ sont les mêmes sur les deux cartes.
 
 \subsection{L'effet du moteur de service}
 
-\nathan{transformers contre vLLM sur Qwen2.5-7B (decode 22,2 $\to$ 12,6 ms/token :
+\arediger{transformers contre vLLM sur Qwen2.5-7B (decode 22,2 $\to$ 12,6 ms/token :
 PagedAttention, \emph{continuous batching}, CUDA graphs) ; vLLM, SGLang et llama.cpp sous
 charge (figure \code{debit\_charge.png}).}
 
 \subsection{Choisir le modèle : MoE, denses, et le cas Qwen4}
 
-\nathan{Qwen3.5-9B, 27B et 35B-A3B : pourquoi le MoE (F1 78,5, 6,9 ms/token).}
+\arediger{Qwen3.5-9B, 27B et 35B-A3B : pourquoi le MoE (F1 78,5, 6,9 ms/token).}
 
 \paragraph{Qwen4-35B-A3B, une architecture atypique.} Demandé par le prof, Qwen4 n'existe qu'en
 un seul format (pas de version dense ou plus petite). Ses 57 milliards de paramètres
@@ -279,7 +279,7 @@ L'index compressé IVF-PQ descend à 0,24~ms, mais perd 14 points de Recall@1 (0
 À notre échelle, ce compromis n'est pas intéressant.
 (cuVS, la bibliothèque GPU de NVIDIA, demande Python $\geq$ 3.12 : non testé.)
 
-\nathan{Top-k et cache de préfixe (B1), reranker (B3 : échec de bge-reranker, succès de
+\arediger{Top-k et cache de préfixe (B1), reranker (B3 : échec de bge-reranker, succès de
 MiniLM), embedding (B4), décodage spéculatif MTP (B2). Figure \code{topk\_compromis.png}.}
 
 % ---------------------------------------------------------------------------
@@ -292,7 +292,7 @@ ceux qui gagnent, puis les combiner ; refuser toute config qui perd plus de 3 po
 retient trois configs : \textbf{pro-TTFT}, \textbf{pro-TPOT} et \textbf{mid} (meilleur bout en
 bout).
 
-\nathan{Les 26 configs de Qwen3.5 sur vLLM (palier de prefill entre $k=2$ et $k=3$, etc.).
+\arediger{Les 26 configs de Qwen3.5 sur vLLM (palier de prefill entre $k=2$ et $k=3$, etc.).
 Figure \code{phase2\_pareto\_qwen35.png}.}
 
 \subsection{Qwen4 sur llama.cpp}
@@ -347,7 +347,7 @@ les requêtes.
 
 \subsection{Tenue en charge, profilage, partage de la mémoire GPU}
 
-\nathan{Tableau bilan 1 $\to$ 64 utilisateurs (figure \code{phase2\_charge\_configs.png}),
+\arediger{Tableau bilan 1 $\to$ 64 utilisateurs (figure \code{phase2\_charge\_configs.png}),
 profilage du MTP sous charge, carte des 40 Go de l'A100.}
 
 % ---------------------------------------------------------------------------
@@ -355,7 +355,7 @@ profilage du MTP sous charge, carte des 40 Go de l'A100.}
 
 \subsection{Formats de poids téléchargés}
 
-\nathan{BF16, FP8, GPTQ, AWQ sur Qwen3.5 ; FP8 sans gain sur Ampere (figure
+\arediger{BF16, FP8, GPTQ, AWQ sur Qwen3.5 ; FP8 sans gain sur Ampere (figure
 \code{phase2\_formats\_poids.png}).}
 
 \subsection{Quantifier nous-mêmes : ce que fait vraiment l'INT4}
@@ -394,7 +394,7 @@ même format et de même taille (la vitesse est donc la même). Notre calibratio
 un peu mieux que le preset générique (+1,6 F1), mais avec 195 questions cet écart reste dans
 le bruit : on retient surtout qu'elle fait au moins aussi bien.
 
-\nathan{Côté Qwen3.5 : W4A16 naïf contre GPTQ calibré sur les mêmes prompts (llm-compressor).
+\arediger{Côté Qwen3.5 : W4A16 naïf contre GPTQ calibré sur les mêmes prompts (llm-compressor).
 GPTQ est l'équivalent de l'imatrix, en plus poussé : après avoir arrondi une colonne de poids,
 il corrige les suivantes pour compenser l'erreur. Figure \code{phase3\_quant\_maison.png}.}
 
@@ -479,7 +479,7 @@ Enfin, la courbe de perte s'est révélée peu informative : bruitée (moyenne s
 déjà basse dès le début, elle ne permettait pas de juger l'apprentissage. Seule l'évaluation sur
 le jeu de validation a permis de conclure.
 
-\nathan{Fine-tuning de Qwen3.5 (fusion directe dans le modèle INT4, \code{--enable-lora}
+\arediger{Fine-tuning de Qwen3.5 (fusion directe dans le modèle INT4, \code{--enable-lora}
 incompatible avec Marlin, gain plus faible car Qwen3.5 était déjà concis, abstention). Figure
 \code{phase3\_lora\_qwen35.png}.}
 
@@ -509,7 +509,7 @@ dessous (35,7~ms en mid).
 % ---------------------------------------------------------------------------
 \section{Recommandation, limites, conclusion}
 
-\nathan{Section à finaliser ensemble ; premier jet ci-dessous.}
+\arediger{Section à finaliser ensemble ; premier jet ci-dessous.}
 
 \paragraph{Recommandation.} Pour un assistant interactif sur une seule A100 : Qwen3.5-35B-A3B en
 INT4 (GPTQ calibré sur la tâche) dans vLLM, avec un reranker qui n'envoie qu'un passage, et un

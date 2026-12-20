@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phase 2, étape 4, Qwen3.5-35B-A3B (session B) : test de charge (1 -> 64 utilisateurs)
+# Phase 2, étape 4, Qwen3.5-35B-A3B : test de charge (1 -> 64 utilisateurs)
 # des 3 configs retenues + profilage PyTorch de MTP-3 (vllm-moe-int4 déjà profilé).
 #   cfg-ttft : k=2 (pro-TTFT / mid, prompt ~390 tokens -> BENCH_INPUT=400)
 #   cfg-tpot : reranker MiniLM 10 -> 1 + MTP-3 (pro-TPOT, prompt ~220 tokens -> BENCH_INPUT=250)

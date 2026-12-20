@@ -1,7 +1,7 @@
 # Structure proposée du rapport final — Optimisation GPU d'un système LLM + RAG
 
 > **Projet PAH « Déploiement IA HPML »** · CY Tech ING3 (2026–2027) · **Rendu : 20 décembre 2026**  
-> **Auteurs** : Antoine Metz (`@iNeKkaa`, Session A), Nathan Poireault (`@poireaultn`, Session B), Thierry Berard (`@ThryB64`)  
+> **Auteurs** : Antoine Metz (`@iNeKkaa`), Nathan Poireault (`@poireaultn`), Thierry Berard (`@ThryB64`)  
 > **Note de coordination** : Cette structure reprend le squelette de [`report/PLAN.md`](report/PLAN.md) en l'actualisant avec l'ensemble des **Phases 1, 2 et 3**, une vulgarisation claire de chaque mécanisme, le cheminement chronologique complet et les figures associées.
 
 ---
@@ -208,9 +208,3 @@ Chaque section suit la règle du groupe : **poser une question précise, expliqu
 9. `docs/figures/phase3_lora_qwen35.png` — Fine-tuning LoRA `N=1 000` avant/après sur `Qwen4` et `Qwen3.5` (F1/EM & p95, Phase 3).
 *(+ figure Roofline A100 générée séparément dans `results/profiling/roofline.png` via `rag.roofline`).*
 
-### Répartition suggérée pour la rédaction (18–20 décembre)
-| Qui | Sections prises en charge |
-|---|---|
-| **Antoine** | Sections 1, 2, 3, partie `Qwen4` / `llama.cpp` / `Engram` / `FAISS` (Section 4 & 5), quantification maison `llama.cpp` + LoRA `Qwen4` (Section 6) |
-| **Nathan** | Briques Retrieval B1–B5 (Section 4), exploration complète `Qwen3.5` / `vLLM` + charge + profilage MTP + partage GPU (Section 5), formats de poids + `GPTQ` maison + LoRA `Qwen3.5` (Section 6), matrice finale (Section 7) |
-| **Thierry** | Relecture transversale, uniformisation des schémas / figures (`rag/figures.py`) et synthèse / limites (Sections 1 & 7) |

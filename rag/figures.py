@@ -448,7 +448,7 @@ def fig_phase3_quant_maison(quant_q35, quant_q4):
         return
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.2))
 
-    # Panneau gauche : F1 sur la config de référence (k=3) pour Qwen4 (A) et Qwen3.5 (B)
+    # Panneau gauche : F1 sur la config de référence (k=3) pour Qwen4 et Qwen3.5
     groupes = []
     if all(t in quant_q4 for t in ("llamacpp-qwen4-quant-nocal", "llamacpp-qwen4-quant-unsloth", "llamacpp-qwen4-quant-imat")):
         groupes.append((

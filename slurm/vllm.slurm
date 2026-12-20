@@ -23,7 +23,7 @@ GPU_UTIL=${GPU_UTIL:-0.85}
 EXTRA_ARGS=${EXTRA_ARGS:-}
 # PIPELINE_ONLY=1 : pipeline RAG seul, sans test de charge (p. ex. pour ressauvegarder les réponses)
 PIPELINE_ONLY=${PIPELINE_ONLY:-0}
-# Fichier de résultats du pipeline : un fichier par lot (pas de conflit Git entre sessions)
+# Fichier de résultats du pipeline : un fichier par lot (évite les conflits Git entre lots lancés en parallèle)
 OUT=${OUT:-results/pipeline.jsonl}
 # PIPE_ARGS : options en plus pour rag.pipeline (phase 2, recherche des configs), placées en
 # dernier donc prioritaires, p. ex. PIPE_ARGS="--top-k 1" ou PIPE_ARGS="--rerank-candidates 20 --top-k 1"
