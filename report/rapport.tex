@@ -260,8 +260,9 @@ charge (figure debit\_charge.png).}
 
 \arediger{Qwen3.5-9B, 27B et 35B-A3B : pourquoi le MoE (F1 78,5, 6,9 ms/token).}
 
-Qwen4-35B-A3B, qui nous a été suggéré, a une architecture atypique. Il n'existe qu'en
-un seul format (pas de version dense ou plus petite). Ses 57 milliards de paramètres
+Qwen4-35B-A3B, qui nous a été suggéré, a une architecture atypique. Il n'existe pas en
+INT4 officiel, et seul llama.cpp sait l'exécuter sur FT3 : vLLM et SGLang demanderaient des
+versions compilées pour CUDA 13. Ses 57 milliards de paramètres
 « nominaux » se décomposent en un transformer MoE (comme Qwen3.5 : 40 couches dont 30 à
 attention linéaire, 256 experts) et une table Engram de 20,5 milliards de paramètres. Cette
 table de n-grammes ne sert pas à des multiplications : pour chaque token, le modèle y lit
@@ -330,7 +331,7 @@ Référence (3 passages) & 258 ms & 10,4 ms & 68,2 & \\
 Reranker MiniLM, 20 candidats $\to$ 1 & 166 ms & 10,4 ms & 69,5 & prompt 2$\times$ plus court, et le passage gardé est plus souvent le bon \\
 1 passage sans reranker & 145 ms & 10,2 ms & 60,5 & le passage gardé est trop souvent faux : refusé \\
 MTP, 3 tokens d'avance & 265 ms & 7,2 ms & 68,6 & le modèle devine plusieurs mots, vérifiés en une passe \\
-Flash attention coupée & 341 ms & 13,0 ms & 68,7 & elle fait gagner $\sim$25\,\% sur le TTFT et le TPOT \\
+Flash attention coupée & 341 ms & 13,0 ms & 68,7 & elle fait gagner 20 à 25\,\% sur le TTFT et le TPOT \\
 Lot de prefill 1\,024 (au lieu de 512) & 214 ms & 10,4 ms & 68,4 & le prompt ($\sim$560 tokens) passe en un lot au lieu de deux \\
 Cache KV en 8 bits & 261 ms & 10,6 ms & 68,5 & inutile : prompts courts, petit cache \\
 \bottomrule
@@ -413,7 +414,8 @@ Maison, arrondi naïf & 64,5 & 43,6 & 9,3 ms \\
 \end{table}
 
 Entre l'arrondi naïf et la version calibrée, l'écart est de 5 points de F1, pour un fichier de
-même format et de même taille (la vitesse est donc la même). Notre calibration sur SQuAD fait
+même format et de même taille : les petits écarts de TPOT du tableau relèvent de la
+variabilité entre jobs. Notre calibration sur SQuAD fait
 un peu mieux que le preset générique (+1,6 F1), mais avec 195 questions cet écart reste dans
 le bruit : on retient surtout qu'elle fait au moins aussi bien.
 
@@ -453,10 +455,11 @@ Trois essais ont échoué avant l'entraînement final (détails dans docs/JOURNA
 \begin{itemize}
   \item la configuration de Qwen4 numérote ses couches à partir de 1 : notre règle « Engram en
     RAM » visait la mauvaise couche, et la table (38~Gio d'un bloc) partait sur le GPU ;
-  \item pour la bibliothèque accelerate, placer un poids sur « cpu » veut dire stocké en RAM
-    mais calculé sur GPU : elle le remplace par une coquille vide et le recopie à chaque
-    passage. La bonne solution, reprise de transformers, est de ne pas placer la table du tout :
-    la couche lui envoie elle-même les numéros de mots et récupère le résultat ;
+  \item pour la bibliothèque accelerate, placer un poids sur « cpu » signifie qu'il est
+    stocké en RAM mais utilisé sur le GPU : elle le remplace par une coquille vide et le recopie
+    à chaque passage. La bonne solution, reprise de transformers, consiste à ne pas placer la
+    table du tout : la couche lui envoie elle-même les identifiants des tokens et récupère le
+    résultat ;
   \item les modules logiciels du cluster sont répartis dans deux arborescences, et la commande
     « module purge » n'en décharge qu'une : la quantification finale ne trouvait plus ses outils.
 \end{itemize}
@@ -528,7 +531,7 @@ fait la différence : à 64 utilisateurs, Qwen4 sur llama.cpp dépasse les 50~ms
 en pro-TTFT), tandis que Qwen3.5 sur vLLM reste en dessous (35,7~ms en mid).
 
 % ---------------------------------------------------------------------------
-\section{Recommandation, limites, conclusion}
+\section{Conclusion}
 
 \arediger{Section à finaliser ensemble ; premier jet ci-dessous.}
 
