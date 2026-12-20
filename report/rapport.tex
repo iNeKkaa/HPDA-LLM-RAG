@@ -55,14 +55,22 @@
 
 \title{Optimisation GPU d'un assistant LLM + RAG\\[4pt]
   \large Projet PAH « Déploiement IA HPML » -- CY Tech ING3}
-\author{Antoine Metz \and Nathan Poireault \and Thierry Berard}
+\author{Antoine Metz \qquad Nathan Poireault \qquad Thierry Berard}
 \date{20 décembre 2026}
 
 \begin{document}
 % Page de titre : titre et résumé centrés verticalement
+\begin{titlepage}
+\noindent\includegraphics[width=4cm]{logo_cytech.png}
 \vspace*{\fill}
-\maketitle
-\thispagestyle{empty}
+\makeatletter
+\begin{center}
+{\LARGE \@title \par}\vskip 1.5em
+{\large \@author \par}\vskip 1em
+{\large \@date \par}
+\end{center}
+\makeatother
+\vskip 2em
 
 \begin{abstract}
 On optimise sur GPU un assistant de questions-réponses RAG (recherche de passages, puis
@@ -76,6 +84,7 @@ des réponses, ce qui a joué à la fois sur le score et sur la latence. Notre m
 est obtenu avec Qwen3.5 + LoRA : F1 85,8 en 103~ms de bout en bout, sur une seule A100.
 \end{abstract}
 \vspace*{\fill}
+\end{titlepage}
 
 \clearpage
 \tableofcontents
