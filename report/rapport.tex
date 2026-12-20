@@ -42,12 +42,6 @@
 \setlist{itemsep=2pt,topsep=4pt}
 \renewcommand{\arraystretch}{1.15}
 
-% Parties encore à rédiger (encadré à remplacer par le texte)
-\newcommand{\arediger}[1]{%
-  \par\noindent\fcolorbox{orange!70!black}{orange!8}{%
-    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{[À rédiger]} #1}}\par\medskip}
-
-
 \title{Optimisation GPU d'un assistant LLM + RAG\\[4pt]
   \large Projet du cours Heterogeneous Programming -- CY Tech ING3}
 \author{Antoine Metz \qquad Nathan Poireault \qquad Thierry Berard}
@@ -252,13 +246,61 @@ sont les mêmes sur les deux cartes.
 
 \subsection{L'effet du moteur de service}
 
-\arediger{transformers contre vLLM sur Qwen2.5-7B (decode 22,2 $\to$ 12,6 ms/token :
-PagedAttention, continuous batching, CUDA graphs) ; vLLM, SGLang et llama.cpp sous
-charge (figure debit\_charge.png).}
+Sur un même modèle (Qwen2.5-7B en BF16, 1 utilisateur), remplacer transformers par vLLM
+ne change presque pas le prefill (53,6 contre 51,3~ms), mais divise presque le temps de
+decode par deux : de 22,2 à 12,6~ms/token, pour un temps de bout en bout ramené de 143 à
+118~ms et une qualité équivalente (F1 74,5 contre 73,9). Trois mécanismes expliquent ce
+gain : PagedAttention (le cache KV est découpé en petits blocs pour éviter de gaspiller la
+mémoire), le batching continu (une requête terminée est aussitôt remplacée par une autre
+sans attendre la fin du lot) et les graphes CUDA (la suite d'opérations d'un pas de decode
+est rejouée d'un coup, sans que le CPU relance chaque noyau un par un).
+
+Nous avons ensuite comparé trois moteurs sur Qwen3.5-35B-A3B en INT4 : vLLM 0.19.1,
+SGLang 0.5.10 et llama.cpp. Avec 1 utilisateur, les temps de decode sont proches
+(6,9, 7,5 et 7,6~ms/token), mais vLLM est nettement plus réactif au premier mot (99~ms de
+TTFT LLM, contre 206~ms pour llama.cpp et 249~ms pour SGLang). Sous charge, l'écart se
+creuse encore : à 64 utilisateurs simultanés, vLLM atteint 846~tok/s, SGLang 780~tok/s et
+llama.cpp plafonne à 218~tok/s.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth]{debit_charge.png}
+\caption{Débit de génération de 1 à 64 utilisateurs selon le modèle et le moteur (phase 1).}
+\end{figure}
 
 \subsection{Choisir le modèle : MoE, denses, et le cas Qwen4}
 
-\arediger{Qwen3.5-9B, 27B et 35B-A3B : pourquoi le MoE (F1 78,5, 6,9 ms/token).}
+Avant de retenir notre modèle principal, nous avons comparé trois tailles de la famille
+Qwen3.5 servies par vLLM sur une A100 (ou deux en BF16).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Modèle (vLLM) & Format & TTFT perçu & TPOT & F1 & Débit à 64 u. \\
+\midrule
+Qwen3.5-9B (dense) & BF16 & 83 ms & 13,9 ms & 63,5 & 724 tok/s \\
+Qwen3.5-27B (dense) & INT4 & 228 ms & 24,2 ms & 75,6 & 202 tok/s \\
+Qwen3.5-35B-A3B (MoE) & INT4 & 112 ms & 6,9 ms & 78,5 & 846 tok/s \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison des modèles Qwen3.5 sur vLLM ($k=3$, 195 questions).}
+\end{table}
+
+Le modèle 9B est rapide mais perd trop en qualité sur SQuAD (F1 63,5). Le 27B dense remonte
+le score, mais tous ses poids doivent être lus à chaque token généré : le decode passe à
+24,2~ms/token et le débit sature à 202~tok/s. Le MoE Qwen3.5-35B-A3B combine 40 couches
+hybrides (30 à attention linéaire, 10 à attention complète) et 256 experts par couche, dont
+seulement 8 sont activés à chaque token plus un expert partagé ($\sim$3 milliards de
+paramètres actifs). Il tient en $\sim$21~Go en INT4 sur une seule A100 et offre à la fois le
+meilleur F1 (78,5) et la meilleure vitesse à 1 utilisateur (6,9~ms/token).
+
+À forte charge, cet avantage s'estompe face à un petit modèle dense : à 64 utilisateurs
+simultanés, presque tous les experts sont activés dans le même lot. À format INT4 égal,
+Qwen2.5-7B décode même un peu plus vite à 1 utilisateur (5,7 contre 6,9~ms/token), mais
+Qwen3.5-35B-A3B garde environ 6 points de F1 d'avance. C'est donc le modèle retenu pour la
+suite côté vLLM.
 
 Qwen4-35B-A3B, qui nous a été suggéré, a une architecture atypique. Il n'existe pas en
 INT4 officiel, et seul llama.cpp sait l'exécuter sur FT3 : vLLM et SGLang demanderaient des
@@ -302,8 +344,43 @@ L'index compressé IVF-PQ descend à 0,24~ms, mais perd 14 points de Recall@1 (0
 La bibliothèque GPU de NVIDIA, cuVS, n'a pas été testée : elle demande Python 3.12 ou plus,
 alors que notre environnement est en 3.10.
 
-\arediger{Top-k et cache de préfixe (B1), reranker (B3 : échec de bge-reranker, succès de
-MiniLM), embedding (B4), décodage spéculatif MTP (B2). Figure topk\_compromis.png.}
+\textbf{Nombre de passages ($k$) et cache de préfixe.} On a testé $k=1, 3, 5$ et $10$ sur
+Qwen3.5-35B-A3B INT4 et Qwen2.5-7B BF16. Envoyer un seul passage réduit le TTFT LLM de
+98 à 55~ms sur le MoE, mais le Recall tombe à 0,713 et le F1 chute de 78,5 à 68,2 (hors
+garde-fou). À l'inverse, passer à $k=5$ ou $k=10$ améliore le Recall (0,908 puis 0,923),
+mais le F1 plafonne autour de 79,5--79,8 alors que le prefill s'allonge. Nous avons donc
+gardé $k=3$ comme référence de départ. Activer le cache de préfixe dans vLLM ne fait gagner
+que 1 à 4~ms : dans un RAG, seule la courte consigne système est commune d'une question à
+l'autre, car les passages changent à chaque fois.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth]{topk_compromis.png}
+\caption{Compromis entre le nombre de passages $k$, le Recall@k, le F1 et le TTFT perçu (phase 1).}
+\end{figure}
+
+\textbf{Reranker.} Contrairement à FAISS, un reranker lit la question et chaque passage
+ensemble, ce qui lui permet de mieux juger leur lien. Nous avons d'abord testé
+bge-reranker-base sur 10, 20 et 50 candidats : sur SQuAD, il a systématiquement dégradé le
+classement (Recall@3 de 0,872 à 0,646 et F1 de 78,4 à 60,6 sur 50 candidats). Le défaut a
+été confirmé en FP32 et sur CPU : il s'agit d'un décalage entre ses données d'entraînement
+et nos paragraphes. En revanche, ms-marco-MiniLM-L6-v2 (22~M paramètres) fonctionne très
+bien : avec 10, 20 ou 50 candidats triés en 10, 14 ou 30~ms, le Recall@3 atteint 0,908,
+0,913 puis 0,938, et le F1 monte à 79,8, 81,2 et 83,9. Les modèles plus gros de la famille
+Qwen3-Reranker (0,6B et 4B) sont trop lents pour notre cible de TTFT (environ 120 à
+495~ms).
+
+\textbf{Embedding.} Sur Qwen3.5 ($k=3$), remplacer bge-small par bge-base ne change presque
+rien (Recall@3 0,851, F1 78,2). Passer à bge-large (335~M paramètres) coûte $\sim$5~ms de
+plus à l'encodage (18,4 contre 13,5~ms), mais monte le Recall@3 à 0,897 et le F1 à 82,2.
+On note aussi que la cohabitation avec vLLM sur le même GPU ralentit l'embedding :
+bge-small passe de 8,7~ms seul (avec transformers) à $\sim$13,5~ms quand il partage la
+carte avec vLLM.
+
+\textbf{Décodage spéculatif (MTP).} Qwen3.5 intègre une tête MTP capable de proposer
+plusieurs tokens d'avance, vérifiés ensuite en une seule passe. Avec 1 token proposé, le
+TPOT descend de 6,9 à 5,9~ms ; avec 3 tokens (MTP-3), il tombe à 4,5~ms ($-35\,\%$) pour
+un F1 inchangé (78,3), au prix d'environ 10~ms de plus sur le TTFT LLM (109 contre 98~ms).
 
 % ---------------------------------------------------------------------------
 \section{Phase 2 : trois configurations par modèle, charge et profilage}
@@ -315,8 +392,54 @@ garde ceux qui gagnent, puis on les combine. Toute configuration qui perd plus d
 est refusée. On retient trois configurations : pro-TTFT (meilleur TTFT), pro-TPOT (meilleur
 TPOT) et mid (meilleur temps de bout en bout).
 
-\arediger{Les 26 configs de Qwen3.5 sur vLLM (palier de prefill entre $k=2$ et $k=3$, etc.).
-Figure phase2\_pareto\_qwen35.png.}
+\subsection{Qwen3.5 sur vLLM}
+
+Nous avons testé 26 configurations sur Qwen3.5-35B-A3B INT4 en trois étapes : d'abord un
+réglage à la fois (10 configs), puis les combinaisons des réglages utiles (10 configs),
+enfin un affinage fin autour du meilleur compromis (6 configs).
+
+Dès la première étape, deux résultats ressortent nettement. D'une part, le prefill du MoE
+présente un palier brutal entre $k=2$ et $k=3$ : il reste à 54,4~ms pour 401 tokens ($k=2$),
+puis saute à 98,4~ms pour 566 tokens ($k=3$). La configuration $k=2$ sans reranker atteint
+ainsi 67,9~ms de TTFT perçu ($-39\,\%$) tout en restant au-dessus du garde-fou (F1 75,5).
+D'autre part, désactiver les graphes CUDA (-{}-enforce-eager) fait bondir le TPOT de 7,0 à
+72,1~ms/token ($\times 10$), ce qui montre leur poids décisif en decode. Les réglages de
+lot de prefill (2\,048 ou 8\,192 tokens) et d'occupation VRAM (0,70) restent neutres à 1
+utilisateur.
+
+Les deux étapes suivantes confirment l'intérêt d'envoyer un seul passage choisi par le
+reranker MiniLM : avec 5 candidats seulement (rr5-k1), le prompt redescend à 218 tokens,
+le rerank ne coûte que 7,9~ms et le F1 monte à 80,4 pour 75,3~ms de TTFT perçu. En
+remplaçant bge-small par bge-large (large-rr5-k1), on obtient le meilleur score de la
+phase 2 (F1 82,8, Recall@1 0,856) en 81,4~ms. Sans reranker, large-k2 reste une option
+simple (75,0~ms, F1 79,3). Côté décodage spéculatif, l'optimum se situe à 3 tokens
+(TPOT de 5,8~ms en MTP-1, 4,4~ms en MTP-3, puis 5,1~ms en MTP-5). Sur $k=2$, ajouter MTP
+fait en revanche franchir le palier de prefill (117 à 122~ms de TTFT perçu).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llccccc}
+\toprule
+Config & Réglages & Tok. & TTFT perçu & TPOT & e2e p50 / p95 & F1 \\
+\midrule
+référence & $k=3$, bge-small & 566 & 112,0 ms & 7,0 ms & 133,6 / 262,7 ms & 77,9 \\
+pro-TTFT (k2) & $k=2$, sans reranker & 401 & 67,9 ms & 6,9 ms & 104,0 / 223,3 ms & 75,5 \\
+large-k2 & $k=2$, bge-large & 395 & 75,0 ms & 6,9 ms & 110,0 / 209,5 ms & 79,3 \\
+mid (rr5-k1) & MiniLM $5\to 1$ & 218 & 75,3 ms & 6,9 ms & 108,2 / 210,3 ms & 80,4 \\
+pro-TPOT & MiniLM $10\to 1$, MTP-3 & 217 & 86,3 ms & 4,4 ms & 111,3 / 170,0 ms & 81,0 \\
+rr5-k1-mtp3 & MiniLM $5\to 1$, MTP-3 & 218 & 83,7 ms & 4,5 ms & 109,4 / 163,6 ms & 80,2 \\
+large-rr5-k1 & bge-large, MiniLM $5\to 1$ & 219 & 81,4 ms & 6,9 ms & 109,0 / 209,2 ms & 82,8 \\
+\bottomrule
+\end{tabular}
+\caption{Principales configurations retenues lors de l'exploration Qwen3.5 sur vLLM (1 utilisateur, 195 questions).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{phase2_pareto_qwen35.png}
+\caption{Compromis TTFT perçu contre F1 des 26 configurations Qwen3.5-35B-A3B (1 utilisateur, A100).}
+\end{figure}
 
 \subsection{Qwen4 sur llama.cpp}
 
@@ -370,16 +493,98 @@ les requêtes.
 
 \subsection{Tenue en charge, profilage, partage de la mémoire GPU}
 
-\arediger{Tableau bilan 1 $\to$ 64 utilisateurs (figure phase2\_charge\_configs.png),
-profilage du MTP sous charge, carte des 40 Go de l'A100.}
+Les configurations retenues sur Qwen3.5 ont ensuite été soumises à une montée en charge de
+1 à 64 utilisateurs simultanés (médiane de 3 runs à graines distinctes), avec des longueurs
+de prompt représentatives de chaque réglage (700 tokens pour la référence, 400 pour $k=2$,
+250 pour les configs à 1 passage reranké).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Modèle et config & 1 u. (tok/s) & 16 u. (tok/s) & 32 u. (TTFT p99) & 64 u. (tok/s) & TPOT à 64 u. \\
+\midrule
+Qwen3.5 référence ($k=3$) & 111 & 634 & 782 (1\,629 ms) & 846 & 68,5 ms \\
+Qwen3.5 pro-TTFT ($k=2$) & 120 & 809 & 1\,040 (1\,021 ms) & 1\,188 & 46,6 ms \\
+Qwen3.5 mid (rr5-k1) & 120 & 895 & 1\,238 (664 ms) & 1\,503 & 35,7 ms \\
+Qwen3.5 pro-TPOT (MTP-3) & 77 & 490 & 643 (1\,386 ms) & 651 & 38,3 ms \\
+Qwen4 pro-TTFT (llama.cpp) & 87 & 282 & 308 (3\,210 ms) & 327 & 175,1 ms \\
+\bottomrule
+\end{tabular}
+\caption{Tenue en charge de 1 à 64 utilisateurs (médiane de 3 runs, A100).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{phase2_charge_configs.png}
+\caption{Débit et TPOT de 1 à 64 utilisateurs pour les configurations retenues sur Qwen3.5 et Qwen4.}
+\end{figure}
+
+La configuration mid (rr5-k1) domine nettement dès qu'il y a plusieurs utilisateurs : grâce
+au prompt court, elle atteint 1\,503~tok/s à 64 utilisateurs ($+78\,\%$ face à la
+référence), reste sous la cible de 50~ms de TPOT (35,7~ms) et garde un TTFT p99 sous la
+seconde jusqu'à 32 utilisateurs (664~ms). À l'inverse, le MTP s'effondre sous charge : le
+débit tombe à 651~tok/s et le TTFT p99 grimpe à 4,6~s.
+
+Le profileur PyTorch de vLLM (results/profiling/kernels.jsonl) explique ce comportement.
+Sur 5 requêtes RAG réelles à faible charge, MTP-3 augmente légèrement le temps GPU de
+prefill ($+12\,\%$, de 310 à 347~ms), mais réduit le temps GPU de decode de 37,5\,\% (de
+7\,983 à 4\,992~ms) : $-39\,\%$ sur les multiplications denses, $-42\,\%$ sur les experts
+Marlin INT4 et $-78\,\%$ sur l'attention linéaire. À 64 utilisateurs, le GPU manque au
+contraire de capacité de calcul : vérifier en permanence les tokens proposés ralentit
+l'ensemble du serveur.
+
+Sur une A100 de 40~Go (39,5~Gio utiles), le réglage par défaut de vLLM
+(gpu-memory-utilization 0,85) réserve environ 33,5~Gio : $\sim$21~Go pour les poids MoE
+INT4 et $\sim$11~Go pour le cache KV et les graphes CUDA. Les $\sim$6~Gio restants
+suffisent à loger sur la même carte l'embedding (bge-small $\sim$0,6~Go ou bge-large
+$\sim$2,1~Go), le reranker MiniLM et l'index FAISS.
 
 % ---------------------------------------------------------------------------
 \section{Phase 3 : quantification maison et fine-tuning}
 
 \subsection{Formats de poids téléchargés}
 
-\arediger{BF16, FP8, GPTQ, AWQ sur Qwen3.5 ; FP8 sans gain sur Ampere (figure
-phase2\_formats\_poids.png).}
+Nous avons comparé cinq formats officiels ou communautaires de Qwen3.5-35B-A3B sur les
+trois configurations finales (k2, rr5-k1 et large-rr5-k1).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Format (GPU) & k2 (TTFT / F1) & rr5-k1 (TTFT / F1) & large-rr5-k1 (TTFT / F1) & TPOT \\
+\midrule
+GPTQ-Int4 (1 A100) & 67,9 ms / 74,9 & 76,2 ms / 80,5 & 81,7 ms / 82,7 & 6,9 ms \\
+AWQ-Int4 (1 A100) & 68,6 ms / 75,1 & 75,6 ms / 79,2 & 80,9 ms / 82,2 & 7,0--7,1 ms \\
+FP8 W8A16 (2 A100) & 67,9 ms / 74,6 & 74,9 ms / 80,2 & 80,9 ms / 82,6 & 6,2--6,3 ms \\
+BF16 pur (2 A100) & 126,4 ms / 74,8 & 139,2 ms / 79,9 & mémoire insuffisante & 6,4--6,5 ms \\
+INT8 W8A8 (2 A100) & \multicolumn{4}{c}{incompatible avec vLLM 0.19.1 (CUDA 12.8)} \\
+\bottomrule
+\end{tabular}
+\caption{Formats de poids comparés sur Qwen3.5-35B-A3B (vLLM 0.19.1, A100 40~Go).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{phase2_formats_poids.png}
+\caption{TTFT perçu et score F1 selon le format de poids sur Qwen3.5-35B-A3B.}
+\end{figure}
+
+GPTQ-Int4 sur une seule A100 conserve la qualité du BF16 (F1 80,5 contre 79,9 sur rr5-k1)
+tout en divisant le TTFT et le nombre de GPU par deux. AWQ donne des latences proches, mais
+un TPOT légèrement plus lent et un F1 un peu en retrait sur les configurations rerankées.
+En BF16, les poids occupent 38,3~Go par carte : ajouter bge-large provoque un dépassement
+mémoire sur le GPU~0. Le format INT8 W8A8 (RedHatAI) n'a pas démarré dans vLLM 0.19.1 à
+cause d'un champ de configuration refusé (exige vLLM $\geq$ 0.20, donc CUDA 13).
+
+Un point intéressant concerne le FP8 : réparti sur 2 A100, il n'est pas plus rapide que
+l'INT4 sur 1 seule A100 (même TTFT, TPOT à peine plus bas). Cela tient à l'architecture
+Ampere : l'A100 ne possède pas d'unités FP8 natives (apparues sur Hopper). vLLM exécute
+donc le FP8 en W8A16 (déquantification à la volée), et chaque carte lit environ 18~Go de
+poids en FP8 contre $\sim$21~Go en INT4 sur une carte seule, avec en plus le coût des
+échanges entre les deux GPU via PCIe.
 
 \subsection{Quantifier nous-mêmes : ce que fait vraiment l'INT4}
 
@@ -419,9 +624,44 @@ variabilité entre jobs. Notre calibration sur SQuAD fait
 un peu mieux que le preset générique (+1,6 F1), mais avec 195 questions cet écart reste dans
 le bruit : on retient surtout qu'elle fait au moins aussi bien.
 
-\arediger{Côté Qwen3.5 : W4A16 naïf contre GPTQ calibré sur les mêmes prompts (llm-compressor).
-GPTQ est l'équivalent de l'imatrix, en plus poussé : après avoir arrondi une colonne de poids,
-il corrige les suivantes pour compenser l'erreur. Figure phase3\_quant\_maison.png.}
+Côté Qwen3.5, nous avons appliqué le même principe au modèle BF16 d'origine ($\sim$70~Go)
+avec llmcompressor 0.14 (format W4A16 Marlin, groupes de 128 poids, rag/quantize\_qwen35.py).
+Les 30\,720 matrices d'experts routés passent en INT4, tandis que l'attention, l'expert
+partagé, le routeur et la tête de sortie restent en BF16 ; le modèle tombe à 21~Go et tient
+sur une A100. Deux versions ont été produites : un arrondi naïf sans données (RTN,
+22~min) et un GPTQ calibré sur 256 prompts SQuAD train (format $k=3$ issu de rag/calib.py,
+1~h~36). GPTQ prolonge l'idée de l'imatrix : après avoir arrondi une colonne de poids, il
+ajuste les colonnes suivantes pour compenser l'erreur à partir de la Hessienne
+$H = 2X^{\mathsf{T}}X$.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Config (1 A100, vLLM) & Preset Qwen (F1 / p95) & RTN naïf (F1 / p95) & GPTQ SQuAD (F1 / p95) & EM GPTQ \\
+\midrule
+ref ($k=3$) & 78,3 / 264,3 ms & 78,4 / 260,9 ms & 79,5 / 247,2 ms & 69,2 \\
+k2 (pro-TTFT) & 75,1 / 226,5 ms & 74,4 / 226,8 ms & 74,8 / 215,9 ms & 64,1 \\
+rr5-k1 (mid) & 81,1 / 214,5 ms & 80,5 / 212,3 ms & 80,4 / 203,7 ms & 70,3 \\
+large-rr5-k1 & 82,8 / 210,4 ms & 83,1 / 203,3 ms & 82,8 / 195,2 ms & 71,8 \\
+\bottomrule
+\end{tabular}
+\caption{Quantification INT4 maison de Qwen3.5-35B-A3B (195 questions, TPOT identique à 6,8--6,9~ms).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{phase3_quant_maison.png}
+\caption{Quantification INT4 maison calibrée sur SQuAD train pour Qwen4 et Qwen3.5 (A100).}
+\end{figure}
+
+Sur la configuration calibrée ($k=3$), notre GPTQ maison dépasse légèrement le preset
+officiel (F1 79,5 contre 78,3 ; EM 69,2 contre 68,2). Sur les quatre configurations, il
+produit aussi des réponses un peu plus courtes (0,4 à 0,6 token en moins), ce qui abaisse
+la latence de bout en bout p95 de 10 à 17~ms (jusqu'à 195,2~ms sur large-rr5-k1). Le TPOT
+reste identique (6,8 à 6,9~ms/token) : les trois fichiers utilisent exactement les mêmes
+noyaux CUDA Marlin W4A16 et lisent le même volume de mémoire.
 
 La comparaison avec Qwen3.5 éclaire ce résultat. Sur Qwen3.5, l'arrondi naïf ne coûte
 presque rien (F1 78,4 contre 79,5) ; sur Qwen4, il coûte 5 points. Cette différence tient à ce qui a été
@@ -504,9 +744,56 @@ Enfin, la courbe de perte s'est révélée peu informative : bruitée (moyenne s
 déjà basse dès le début, elle ne permettait pas de juger l'apprentissage. Seule l'évaluation sur
 le jeu de validation a permis de conclure.
 
-\arediger{Fine-tuning de Qwen3.5 (fusion directe dans le modèle INT4, -{}-enable-lora
-incompatible avec Marlin, gain plus faible car Qwen3.5 était déjà concis, abstention). Figure
-phase3\_lora\_qwen35.png.}
+Pour Qwen3.5, nous avons suivi exactement le même protocole (rag/finetune\_qwen35.py) :
+$r=16$, $\alpha=32$, 1\,000 questions de SQuAD train, 11,3~M de paramètres entraînés
+(0,032\,\%) sur les 100 matrices d'attention. Le modèle BF16 est copié sur le disque local
+du nœud en 1~min~13 (chargement en 15~s) et réparti sur 2 A100 (33,1~Gio sur GPU~0 avec
+l'encodeur vision de 0,83~Gio, 32,3~Gio sur GPU~1). L'entraînement a duré 29~min (63 pas,
+perte de 0,902 à 0,101), pour un job total de 52~min~25.
+
+Un avantage propre à notre fichier gptq-squad apparaît à la fusion : les 100 matrices
+d'attention étant restées en BF16, on y additionne directement $\tfrac{\alpha}{r}BA$ sans
+avoir besoin de requantifier les 30\,720 experts INT4 (gptq-squad-lora-n1000, 21~Go). Nous
+avions aussi prévu de tester le LoRA dynamique (-{}-enable-lora) dans vLLM 0.19.1, mais il
+échoue au démarrage : le module FusedMoEWithLoRA exige des noyaux TritonExperts,
+incompatibles avec nos experts Marlin W4A16. La fusion directe contourne ce blocage tout
+en conservant 100\,\% de la vitesse Marlin.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Qwen3.5 gptq-squad (1 A100) & EM avant $\to$ après & F1 avant $\to$ après & e2e p50 / p95 & Tokens \\
+\midrule
+ref ($k=3$) & 69,2 $\to$ 75,9 & 79,5 $\to$ 80,7 & 129,0 / 188,1 ms & 7,44 $\to$ 5,58 \\
+k2 (pro-TTFT) & 64,1 $\to$ 73,8 & 74,8 $\to$ 78,6 & 95,9 / 163,7 ms & 7,70 $\to$ 5,46 \\
+rr5-k1 (mid) & 70,3 $\to$ 78,5 & 80,4 $\to$ 84,3 & 97,1 / 159,1 ms & 7,26 $\to$ 5,66 \\
+large-rr5-k1 & 71,8 $\to$ 80,0 & 82,8 $\to$ 85,8 & 103,2 / 159,8 ms & 6,98 $\to$ 5,55 \\
+\bottomrule
+\end{tabular}
+\caption{Fine-tuning LoRA de Qwen3.5 fusionné directement dans gptq-squad (195 questions, TPOT inchangé à 6,79--6,87~ms).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{phase3_lora_qwen35.png}
+\caption{Score F1 (avec Exact Match) et latence bout en bout p95 avant et après LoRA ($N=1\,000$).}
+\end{figure}
+
+Sur $k=3$, le gain en F1 est plus modeste que sur Qwen4 (+1,2 contre +11,8), parce que
+Qwen3.5 répondait déjà de façon assez courte (4,2 mots en moyenne contre 7,8 pour Qwen4).
+Le modèle s'adapte tout de même nettement au format exact de SQuAD : il descend à
+2,8 mots, l'EM gagne 6,7 à 9,7 points selon la configuration, et la latence de bout en
+bout p95 baisse de 35 à 59~ms à TPOT inchangé. Avec LoRA, k2 (F1 78,6 en 95,9~ms) bat
+déjà la référence $k=3$ d'origine, et large-rr5-k1 atteint notre meilleur résultat global
+(F1 85,8, EM 80,0 en 103,2~ms sur une seule A100).
+
+On retrouve en revanche la même nuance sur l'abstention : sur $k=3$, les réponses à F1 nul
+passent de 26 à 30 (25 questions améliorées, 11 dégradées), faute d'exemples sans réponse
+dans SQuAD v1.1. Sur rr5-k1, où le passage retenu est plus souvent le bon, cet effet
+s'efface : 30 questions s'améliorent, 6 se dégradent et les F1 nuls passent même de 25 à
+24.
 
 \subsection{Bilan après la phase 3}
 
@@ -533,13 +820,19 @@ en pro-TTFT), tandis que Qwen3.5 sur vLLM reste en dessous (35,7~ms en mid).
 % ---------------------------------------------------------------------------
 \section{Conclusion}
 
-\arediger{Section à finaliser ensemble ; premier jet ci-dessous.}
-
 \subsection{Recommandation}
 
 Pour un assistant interactif sur une seule A100, nous recommandons Qwen3.5-35B-A3B en INT4
-(GPTQ calibré sur la tâche) dans vLLM, avec un reranker qui n'envoie qu'un passage et un
-adaptateur LoRA fusionné. Le MTP n'est intéressant que si la charge reste faible.
+(GPTQ calibré sur la tâche) servi par vLLM, avec un reranker MiniLM qui n'envoie qu'un seul
+passage et un adaptateur LoRA fusionné :
+\begin{itemize}
+  \item faible charge (1 à 4 utilisateurs) : \textit{large-rr5-k1 + LoRA} pour la meilleure
+    qualité (F1 85,8, EM 80,0, 103~ms de bout en bout), \textit{k2 + LoRA} pour un TTFT
+    minimal sans reranker (96~ms), ou \textit{rr10-k1-mtp3} si l'on privilégie un TPOT
+    minimal (4,4~ms/token) ;
+  \item forte charge (16 à 64 utilisateurs) : \textit{rr5-k1} sans MTP (1\,503~tok/s et
+    TPOT 35,7~ms à 64 utilisateurs, TTFT p99 à 664~ms à 32 utilisateurs).
+\end{itemize}
 
 \subsection{Ce que le projet nous a appris}
 
@@ -573,10 +866,16 @@ Les principales chaînes de jobs :
 
 \begin{itemize}
   \item phase 2, Qwen4 : slurm/run\_qwen4\_configs.sh ;
+  \item phase 2, Qwen3.5 : slurm/run\_qwen35\_configs.sh (séries 1 à 4) et
+    slurm/quants\_qwen35.slurm ;
   \item quantification maison de Qwen4 : slurm/quantize\_qwen4.slurm, puis
     slurm/run\_qwen4\_quant.sh ;
+  \item quantification maison de Qwen3.5 : slurm/setup\_quant\_env.sh, puis
+    slurm/run\_qwen35\_quant\_maison.sh ;
   \item fine-tuning et mesure de Qwen4 : slurm/finetune.slurm, puis slurm/run\_qwen4\_lora.sh ;
-  \item tableaux comparatifs : python -m rag.configs <résultats.jsonl> -{}-ref <tag>.
+  \item fine-tuning et mesure de Qwen3.5 : slurm/run\_qwen35\_finetune.sh ;
+  \item tableaux comparatifs et figures : python -m rag.configs <résultats.jsonl> -{}-ref <tag>
+    et python -m rag.figures.
 \end{itemize}
 
 \end{document}
