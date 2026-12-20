@@ -1,6 +1,6 @@
-# HPDA 2026 – Optimisation GPU d'un système LLM + RAG
+# Optimisation GPU d'un système LLM + RAG
 
-Projet PAH « Déploiement IA HPML », CY Tech ING3, 2026-2027.
+Projet du cours Heterogeneous Programming, CY Tech ING3, 2026-2027.
 Auteurs : Antoine Metz (@iNeKkaa), Nathan Poireault (@poireaultn), Thierry Berard (@ThryB64).
 
 On étudie la partie GPU d'un assistant de questions-réponses RAG : embedding de la question,

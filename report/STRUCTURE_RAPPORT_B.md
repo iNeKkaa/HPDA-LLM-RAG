@@ -1,6 +1,6 @@
 # Structure proposée du rapport final — Optimisation GPU d'un système LLM + RAG
 
-> **Projet PAH « Déploiement IA HPML »** · CY Tech ING3 (2026–2027) · **Rendu : 20 décembre 2026**  
+> **Cours Heterogeneous Programming** · CY Tech ING3 (2026–2027) · **Rendu : 20 décembre 2026**  
 > **Auteurs** : Antoine Metz (`@iNeKkaa`), Nathan Poireault (`@poireaultn`), Thierry Berard (`@ThryB64`)  
 > **Note de coordination** : Cette structure reprend le squelette de [`report/PLAN.md`](report/PLAN.md) en l'actualisant avec l'ensemble des **Phases 1, 2 et 3**, une vulgarisation claire de chaque mécanisme, le cheminement chronologique complet et les figures associées.
 
