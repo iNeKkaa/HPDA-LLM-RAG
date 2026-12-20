@@ -25,7 +25,18 @@
 \usepackage{float}
 \usepackage{enumitem}
 \usepackage[font=small]{caption}
+\usepackage{etoolbox}
+\usepackage{needspace}
 \usepackage[hidelinks]{hyperref}
+
+% Mise en page : chaque section commence sur une nouvelle page ; un titre de sous-section
+% n'est jamais isolé en bas de page ; pas de ligne seule en haut ou en bas d'une page.
+\pretocmd{\section}{\clearpage}{}{}
+\pretocmd{\subsection}{\needspace{5\baselineskip}}{}{}
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
 
 % Intertitres de paragraphe en police normale (pas de gras)
 \makeatletter
@@ -48,7 +59,10 @@
 \date{20 décembre 2026}
 
 \begin{document}
+% Page de titre : titre et résumé centrés verticalement
+\vspace*{\fill}
 \maketitle
+\thispagestyle{empty}
 
 \begin{abstract}
 On optimise sur GPU un assistant de questions-réponses RAG (recherche de passages, puis
@@ -61,9 +75,10 @@ fait perdre de qualité. Enfin, un fine-tuning LoRA sur 1\,000 exemples a surtou
 des réponses, ce qui a joué à la fois sur le score et sur la latence. Notre meilleur résultat
 est obtenu avec Qwen3.5 + LoRA : F1 85,8 en 103~ms de bout en bout, sur une seule A100.
 \end{abstract}
+\vspace*{\fill}
 
+\clearpage
 \tableofcontents
-\newpage
 
 % ---------------------------------------------------------------------------
 \section{Introduction}
@@ -182,7 +197,7 @@ d'octets (quantification, MoE) ou produire plusieurs tokens par lecture (décoda
 
 \begin{table}[H]
 \centering
-\small
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 Modèle & Prefill (ms) & Calcul (TFLOPS) & Decode (ms/token) & Mémoire lue (To/s) \\
@@ -191,7 +206,7 @@ Qwen2.5-7B dense, BF16 & 48,6 & 134 (43\,\% du pic) & 12,5 & 1,13 (73\,\%) \\
 Qwen3.5-9B dense, BF16 & 62,9 & 110 (35\,\%) & 16,3 & 0,97 \\
 Qwen3.5-35B-A3B MoE, INT4 & 62,0 & 39 (13\,\%) & 12,5\footnotemark & 0,35 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Profileur PyTorch de vLLM, 1 utilisateur, $\sim$500 tokens de prompt (python -m rag.roofline).}
 \end{table}
 \footnotetext{Le profileur impose le mode eager (sans CUDA graphs) ; en service normal, le MoE décode en 6,9~ms par token.}
@@ -538,11 +553,18 @@ non mesurée ; cuVS non testé.
 
 \appendix
 \section{Reproduire les résultats}
+\raggedright
 
-Toutes les commandes sont dans le README.md du dépôt. Exemples :
-slurm/run\_qwen4\_configs.sh (phase 2, Qwen4) ; slurm/quantize\_qwen4.slurm puis
-slurm/run\_qwen4\_quant.sh (quantification maison) ; slurm/finetune.slurm puis
-slurm/run\_qwen4\_lora.sh (fine-tuning et mesure) ;
-python -m rag.configs <résultats.jsonl> -{}-ref <tag> (tableaux comparatifs).
+Toutes les commandes, l'installation de l'environnement sur FT3 et la liste des modèles à
+télécharger sont décrites dans la partie « Reproduire les résultats » du README.md du dépôt.
+Les principales chaînes de jobs :
+
+\begin{itemize}
+  \item phase 2, Qwen4 : slurm/run\_qwen4\_configs.sh ;
+  \item quantification maison de Qwen4 : slurm/quantize\_qwen4.slurm, puis
+    slurm/run\_qwen4\_quant.sh ;
+  \item fine-tuning et mesure de Qwen4 : slurm/finetune.slurm, puis slurm/run\_qwen4\_lora.sh ;
+  \item tableaux comparatifs : python -m rag.configs <résultats.jsonl> -{}-ref <tag>.
+\end{itemize}
 
 \end{document}
