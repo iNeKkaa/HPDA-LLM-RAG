@@ -38,11 +38,6 @@
 \displaywidowpenalty=10000
 \raggedbottom
 
-% Intertitres de paragraphe en police normale (pas de gras)
-\makeatletter
-\renewcommand\paragraph{\@startsection{paragraph}{4}{0pt}{1.5ex plus .5ex}{-1em}{\normalfont\normalsize}}
-\makeatother
-
 \graphicspath{{../docs/figures/}}
 \setlist{itemsep=2pt,topsep=4pt}
 \renewcommand{\arraystretch}{1.15}
@@ -266,7 +261,7 @@ charge (figure debit\_charge.png).}
 
 \arediger{Qwen3.5-9B, 27B et 35B-A3B : pourquoi le MoE (F1 78,5, 6,9 ms/token).}
 
-\paragraph{Qwen4-35B-A3B, une architecture atypique.} Demandé par le prof, Qwen4 n'existe qu'en
+Qwen4-35B-A3B, demandé par le prof, a une architecture atypique. Il n'existe qu'en
 un seul format (pas de version dense ou plus petite). Ses 57 milliards de paramètres
 « nominaux » se décomposent en un transformer MoE (comme Qwen3.5 : 40 couches dont 30 à
 attention linéaire, 256 experts) et une table Engram de 20,5 milliards de paramètres. Cette
@@ -299,7 +294,7 @@ de poids.
 
 \subsection{Les briques du RAG}
 
-\paragraph{Recherche vectorielle (FAISS).} Sur nos 2\,067 passages, une recherche exacte sur CPU
+Pour la recherche vectorielle (FAISS), sur nos 2\,067 passages, une recherche exacte sur CPU
 prend 0,2~ms : le GPU n'apporte rien. Pour savoir quand il devient utile, on est monté jusqu'à
 un million de vecteurs : la recherche exacte passe alors de 123~ms sur CPU à 5~ms sur GPU.
 L'index compressé IVF-PQ descend à 0,24~ms, mais perd 14 points de Recall@1 (0,686 $\to$ 0,548).
@@ -387,14 +382,15 @@ phase2\_formats\_poids.png).}
 
 \subsection{Quantifier nous-mêmes : ce que fait vraiment l'INT4}
 
-\paragraph{Le principe.} On remplace chaque poids 16 bits par
+Quantifier en INT4 consiste à remplacer chaque poids 16 bits par
 un entier sur 4 bits (16 valeurs possibles), avec une échelle partagée par petit bloc. Dans le
 format Q4\_K de llama.cpp, les poids sont groupés par blocs de 32, eux-mêmes regroupés par 8 ;
 chaque bloc a son échelle et son minimum ($\sim$4,5 bits par poids ; 5,1 en moyenne sur le
 fichier, quelques couches sensibles restant en 6 bits). Le modèle passe de 113 à 36~Go, et comme
 le decode est limité par la mémoire, il écrit plus vite.
 
-\paragraph{L'imatrix.} Certains poids comptent plus que d'autres : ceux qui multiplient de
+L'arrondi peut tenir compte de l'importance des poids grâce à une matrice d'importance
+(imatrix). Certains poids comptent plus que d'autres : ceux qui multiplient de
 grandes valeurs d'entrée ont plus d'effet sur le résultat. On fait donc lire au modèle
 d'origine (BF16) 400 prompts de notre propre tâche (SQuAD train, au format exact du
 pipeline : rag/calib.py), et llama-imatrix mesure la taille moyenne des entrées de
@@ -425,7 +421,7 @@ le bruit : on retient surtout qu'elle fait au moins aussi bien.
 GPTQ est l'équivalent de l'imatrix, en plus poussé : après avoir arrondi une colonne de poids,
 il corrige les suivantes pour compenser l'erreur. Figure phase3\_quant\_maison.png.}
 
-\paragraph{Ce qu'on comprend en croisant les deux modèles.} Sur Qwen3.5, l'arrondi naïf ne coûte
+La comparaison avec Qwen3.5 éclaire ce résultat. Sur Qwen3.5, l'arrondi naïf ne coûte
 presque rien (F1 78,4 contre 79,5) ; sur Qwen4, il coûte 5 points. La différence : côté Qwen3.5,
 seuls les experts ont été arrondis, l'attention est restée en BF16 ; notre Q4\_K\_M, lui, arrondit
 tout, attention comprise. Notre interprétation : les experts supportent bien l'INT4, et c'est
@@ -434,7 +430,7 @@ l'attention. Cette hypothèse reste à confirmer par une expérience dédiée.
 
 \subsection{Fine-tuning LoRA : spécialiser sans tout réentraîner}
 
-\paragraph{Le principe de LoRA.} Réentraîner les 35 milliards de poids du modèle est hors de portée de nos moyens de calcul. Avec LoRA,
+Réentraîner les 35 milliards de poids du modèle est hors de portée de nos moyens de calcul. Avec LoRA,
 on gèle tous les poids $W$ et on ajoute, à côté de certaines matrices, deux petites matrices $A$
 et $B$ de rang $r=16$ : la couche calcule
 \[ y = Wx + \tfrac{\alpha}{r}\,BAx \qquad (\alpha = 32), \]
@@ -443,17 +439,17 @@ uniquement sur l'attention (100 matrices). L'objectif est d'apprendre au modèle
 le contexte et sous quelle forme répondre, sans lui ajouter de connaissances : celles-ci sont
 principalement stockées dans les experts, qui restent gelés.
 
-\paragraph{Les données.} 1\,000 questions de SQuAD train, au format exact du pipeline : le
-bon passage mélangé à deux passages tirés au hasard, comme un top-3 FAISS. La perte n'est
+Les données d'entraînement sont 1\,000 questions de SQuAD train, mises au format exact du
+pipeline : le bon passage est mélangé à deux passages tirés au hasard, comme dans un top-3 FAISS. La perte n'est
 calculée que sur les tokens de la réponse.
 
-\paragraph{Pourquoi pas QLoRA} (modèle chargé en 4 bits pour économiser la mémoire). Dans Qwen4,
+Nous n'avons pas pu utiliser QLoRA, qui charge le modèle en 4 bits pour économiser la mémoire. Dans Qwen4,
 les 256 experts de chaque couche sont stockés en un seul tenseur 3D, que bitsandbytes ne sait
 pas compresser : $\sim$90\,\% des poids resteraient en BF16. Le LoRA a donc été appliqué au
 modèle BF16, réparti à la main : couches 0 à 19 sur un A100, 20 à 39 sur l'autre (32,7 et
 32,6~Gio), la table Engram (41~Go) en RAM.
 
-\paragraph{La mise au point.} Trois essais ont échoué avant le run final (détails dans
+Trois essais ont échoué avant le run final (détails dans
 docs/JOURNAL.md) :
 \begin{itemize}
   \item la configuration de Qwen4 numérote ses couches à partir de 1 : notre règle « Engram en
@@ -466,7 +462,7 @@ docs/JOURNAL.md) :
     n'en décharge qu'une : la quantification finale ne trouvait plus ses outils.
 \end{itemize}
 
-\paragraph{La chaîne complète} tient dans un job de 1~h~08 sur le disque local du nœud :
+La chaîne complète tient dans un job de 1~h~08 sur le disque local du nœud :
 téléchargement (5~min~30), entraînement (26~min, 1,6~s par question), fusion de $BA$ dans les
 poids d'origine, conversion au format GGUF, puis quantification INT4 avec notre imatrix.
 
@@ -538,11 +534,14 @@ dessous (35,7~ms en mid).
 
 \arediger{Section à finaliser ensemble ; premier jet ci-dessous.}
 
-\paragraph{Recommandation.} Pour un assistant interactif sur une seule A100 : Qwen3.5-35B-A3B en
-INT4 (GPTQ calibré sur la tâche) dans vLLM, avec un reranker qui n'envoie qu'un passage, et un
-adaptateur LoRA fusionné. Le MTP seulement si la charge reste faible.
+\subsection{Recommandation}
 
-\paragraph{Ce que le projet nous a appris.}
+Pour un assistant interactif sur une seule A100, nous recommandons Qwen3.5-35B-A3B en INT4
+(GPTQ calibré sur la tâche) dans vLLM, avec un reranker qui n'envoie qu'un passage et un
+adaptateur LoRA fusionné. Le MTP n'est intéressant que si la charge reste faible.
+
+\subsection{Ce que le projet nous a appris}
+
 Plusieurs hypothèses de départ ont été contredites par la mesure : le MoE n'accélère pas le
 prefill, le cache de préfixe n'apporte presque rien dans un RAG, et le cache KV en 8 bits est
 inutile avec des prompts aussi courts. Ces résultats montrent l'intérêt de mesurer chaque
@@ -555,10 +554,13 @@ quantifiée. Enfin, un fine-tuning sur seulement 1\,000 exemples modifie forteme
 réponses, et donc la latence ; il reproduit en revanche les biais du jeu de données, ici la
 tendance à toujours fournir une réponse.
 
-\paragraph{Limites.} Un seul jeu de données, au corpus petit (2\,067 passages) ; 195 questions
-de test (un écart de 1 à 2 points de F1 est dans le bruit) ; versions logicielles bloquées par
-CUDA 12.8 (pas de TensorRT-LLM) ; Nsight Systems non abouti sur vLLM ; consommation électrique
-non mesurée ; cuVS non testé.
+\subsection{Limites}
+
+Les résultats reposent sur un seul jeu de données, au corpus petit (2\,067 passages), et sur
+195 questions de test : un écart de 1 à 2 points de F1 reste dans le bruit. Les versions
+logicielles étaient bloquées par CUDA 12.8, ce qui a exclu TensorRT-LLM. Nsight Systems n'a pas
+pu être utilisé sur vLLM, la consommation électrique n'a pas été mesurée et cuVS n'a pas été
+testé.
 
 \appendix
 \section{Reproduire les résultats}
