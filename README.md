@@ -9,7 +9,7 @@ un LLM. L'objectif est de réduire le temps avant le premier mot (TTFT) et le te
 (TPOT) sans perdre en qualité, sur les A100 du cluster FT3 (CESGA).
 
 Deux modèles MoE de 35 milliards de paramètres ont été étudiés en parallèle :
-Qwen4-35B-A3B servi par llama.cpp (Antoine) et Qwen3.5-35B-A3B servi par vLLM (Nathan).
+Qwen4-35B-A3B servi par llama.cpp et Qwen3.5-35B-A3B servi par vLLM.
 
 - Rapport : [report/rapport.tex](report/rapport.tex) (PDF : [report/rapport.pdf](report/rapport.pdf))
 - Journal des expériences, avec le détail des résultats et des problèmes rencontrés :
