@@ -24,8 +24,13 @@
 \usepackage{xcolor}
 \usepackage{float}
 \usepackage{enumitem}
-\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[font=small]{caption}
 \usepackage[hidelinks]{hyperref}
+
+% Intertitres de paragraphe en police normale (pas de gras)
+\makeatletter
+\renewcommand\paragraph{\@startsection{paragraph}{4}{0pt}{1.5ex plus .5ex}{-1em}{\normalfont\normalsize}}
+\makeatother
 
 \graphicspath{{../docs/figures/}}
 \setlist{itemsep=2pt,topsep=4pt}
@@ -36,10 +41,8 @@
   \par\noindent\fcolorbox{orange!70!black}{orange!8}{%
     \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{[À rédiger]} #1}}\par\medskip}
 
-\newcommand{\mev}{\textbf}   % mise en valeur d'un chiffre
-\newcommand{\code}[1]{\texttt{#1}}
 
-\title{\textbf{Optimisation GPU d'un assistant LLM + RAG}\\[4pt]
+\title{Optimisation GPU d'un assistant LLM + RAG\\[4pt]
   \large Projet PAH « Déploiement IA HPML » -- CY Tech ING3}
 \author{Antoine Metz \and Nathan Poireault \and Thierry Berard}
 \date{20 décembre 2026}
@@ -66,7 +69,7 @@ est obtenu avec Qwen3.5 + LoRA : F1 85,8 en 103~ms de bout en bout, sur une seul
 \section{Introduction}
 
 On veut un assistant de questions-réponses sur une base documentaire. L'utilisateur pose une
-question ; le système retrouve les passages utiles (RAG, \emph{retrieval-augmented generation})
+question ; le système retrouve les passages utiles (RAG, retrieval-augmented generation)
 et un LLM rédige la réponse à partir d'eux. L'interface n'est pas traitée : le travail
 porte sur ce qui se passe sur le GPU, où part le temps et comment le réduire sans perdre en
 qualité.
@@ -86,9 +89,9 @@ Qualité & Recall@k, EM, F1 & au moins égaux : optimiser sans dégrader \\
 \caption{Objectifs mesurables, fixés au départ.}
 \end{table}
 
-Le projet s'est déroulé en trois phases : \textbf{(1)} explorer les modèles, moteurs et briques
-du RAG autour d'une référence ; \textbf{(2)} chercher méthodiquement trois configurations par
-modèle (meilleur TTFT, meilleur TPOT, compromis) et les tester sous charge ; \textbf{(3)} à la
+Le projet s'est déroulé en trois phases : (1) explorer les modèles, moteurs et briques
+du RAG autour d'une référence ; (2) chercher méthodiquement trois configurations par
+modèle (meilleur TTFT, meilleur TPOT, compromis) et les tester sous charge ; (3) à la
 demande du prof, quantifier nous-mêmes les modèles en INT4 puis les spécialiser par
 fine-tuning LoRA. Les deux modèles, Qwen3.5-35B-A3B sur vLLM et Qwen4-35B-A3B sur llama.cpp,
 ont été étudiés en parallèle avec la même méthode.
@@ -99,18 +102,18 @@ ont été étudiés en parallèle avec la même méthode.
 \subsection{De la question à la réponse}
 
 \begin{enumerate}
-  \item \textbf{Embedding} (bge-small ou bge-large) : la question devient un vecteur. Les 2\,067
+  \item Embedding (bge-small ou bge-large) : la question devient un vecteur. Les 2\,067
     passages du corpus ont été encodés une fois pour toutes.
-  \item \textbf{Recherche FAISS} : produit scalaire entre la question et tous les passages ; on
+  \item Recherche FAISS : produit scalaire entre la question et tous les passages ; on
     garde les $k$ plus proches. Moins d'une milliseconde sur notre corpus.
-  \item \textbf{Reranker} (optionnel) : un petit modèle (MiniLM, 22~M paramètres) lit chaque
+  \item Reranker (optionnel) : un petit modèle (MiniLM, 22~M paramètres) lit chaque
     couple (question, passage) ensemble et les reclasse. Plus précis que FAISS, qui compare deux
     vecteurs calculés séparément ; plus cher, donc appliqué à quelques candidats seulement.
-  \item \textbf{Prompt} (\code{rag/prompt.py}, identique partout) : consigne courte, passages
+  \item Prompt (rag/prompt.py, identique partout) : consigne courte, passages
     numérotés, question. Le mode « réflexion » des modèles Qwen est coupé (sinon des centaines
     de tokens invisibles avant la réponse).
-  \item \textbf{LLM, en deux temps} : il lit tout le prompt d'un coup (\emph{prefill}, qui donne
-    le premier mot), puis écrit la réponse mot à mot (\emph{decode}).
+  \item LLM, en deux temps : il lit tout le prompt d'un coup (prefill, qui donne
+    le premier mot), puis écrit la réponse mot à mot (decode).
 \end{enumerate}
 
 \noindent Le TTFT perçu par l'utilisateur est donc la somme embedding + recherche + reranker +
@@ -126,32 +129,32 @@ temps total, et c'est donc lui qu'on a cherché à réduire en priorité.
 \subsection{Données, métriques, protocole}
 
 \begin{itemize}
-  \item \textbf{SQuAD v1.1} : le corpus est formé des 2\,067 paragraphes du split
-    \emph{validation} ; 200 questions tirées avec une graine fixe (5 d'échauffement ignorées,
-    \mev{195 mesurées}, les mêmes pour toutes les expériences). Le split \emph{train} sert
+  \item SQuAD v1.1 : le corpus est formé des 2\,067 paragraphes du split
+    validation ; 200 questions tirées avec une graine fixe (5 d'échauffement ignorées,
+    195 mesurées, les mêmes pour toutes les expériences). Le split train sert
     uniquement à la calibration et au fine-tuning : aucune question de test n'est vue avant la
     mesure.
-  \item \textbf{Qualité} : Recall@k (le bon passage est-il parmi les $k$ envoyés ?), EM (réponse
+  \item Qualité : Recall@k (le bon passage est-il parmi les $k$ envoyés ?), EM (réponse
     mot pour mot), F1 (recouvrement des mots). Garde-fou des phases 2 et 3 : F1 $\geq$ F1 de
     référence $-\,3$.
-  \item \textbf{Vitesse} : TTFT, TTFT perçu, TPOT et bout en bout, en médiane (p50) et p95 ;
+  \item Vitesse : TTFT, TTFT perçu, TPOT et bout en bout, en médiane (p50) et p95 ;
     débit en tokens/s sous charge (3 runs par palier, graines différentes).
-  \item \textbf{Rigueur} : un job Slurm par expérience, serveur et client sur le même nœud ; la
-    référence est \mev{remesurée dans chaque série} (le bruit entre jobs atteint $\pm 25$~ms de
-    TTFT) ; tous les résultats bruts sont versionnés (\code{results/*.jsonl}).
+  \item Rigueur : un job Slurm par expérience, serveur et client sur le même nœud ; la
+    référence est remesurée dans chaque série (le bruit entre jobs atteint $\pm 25$~ms de
+    TTFT) ; tous les résultats bruts sont versionnés (results/*.jsonl).
 \end{itemize}
 
 \subsection{L'environnement : le cluster FT3 (CESGA)}
 
 \begin{itemize}
-  \item GPU \textbf{A100-PCIE-40GB} : 1\,555~Go/s de bande passante mémoire, 312~TFLOPS en BF16,
-    \mev{pas d'unités FP8} (architecture Ampere). Quelques \textbf{T4} (Turing, 320~Go/s) pour
+  \item GPU A100-PCIE-40GB : 1\,555~Go/s de bande passante mémoire, 312~TFLOPS en BF16,
+    pas d'unités FP8 (architecture Ampere). Quelques T4 (Turing, 320~Go/s) pour
     comparer.
-  \item Pilote limité à \textbf{CUDA 12.8} : d'où vLLM 0.19.1 et SGLang 0.5.10 ; TensorRT-LLM et
+  \item Pilote limité à CUDA 12.8 : d'où vLLM 0.19.1 et SGLang 0.5.10 ; TensorRT-LLM et
     les versions récentes de vLLM (compilées pour CUDA 13) ne sont pas déployables.
-  \item Trois niveaux de stockage, qu'il a fallu apprendre à utiliser : le \emph{Store} (500~Go,
-    réseau, lent), \emph{Lustre} (rapide, mais quota pratique de $\sim$50~Go) et le \emph{disque
-    local} des nœuds (780~Go, très rapide, effacé à la fin du job). Les gros modèles (113~Go en
+  \item Trois niveaux de stockage, qu'il a fallu apprendre à utiliser : le Store (500~Go,
+    réseau, lent), Lustre (rapide, mais quota pratique de $\sim$50~Go) et le disque
+    local des nœuds (780~Go, très rapide, effacé à la fin du job). Les gros modèles (113~Go en
     BF16) sont donc amenés sur le disque local au début de chaque job ; les télécharger depuis
     Hugging Face (5~min~30) est même plus rapide que les copier depuis notre Store ($\sim$11~min).
 \end{itemize}
@@ -161,15 +164,15 @@ temps total, et c'est donc lui qu'on a cherché à réduire en priorité.
 
 \subsection{Deux régimes sur le même GPU}
 
-Pendant le \textbf{prefill}, tous les tokens du prompt passent en même temps dans le modèle. Les
+Pendant le prefill, tous les tokens du prompt passent en même temps dans le modèle. Les
 opérations sont des produits matrice $\times$ matrice : chaque poids chargé depuis la mémoire
 sert à des centaines de calculs, et le GPU peut s'approcher de son pic de calcul. Le TTFT dépend
 donc surtout de la longueur du prompt.
 
-Pendant le \textbf{decode}, au contraire, le modèle produit un seul token à la fois. On fait des
+Pendant le decode, au contraire, le modèle produit un seul token à la fois. On fait des
 produits matrice $\times$ vecteur, où chaque poids lu ne sert qu'une fois : les unités de calcul
 passent leur temps à attendre la mémoire. Le TPOT dépend alors du volume de poids à lire pour
-chaque token. Le \textbf{cache KV}, qui garde les clés et valeurs de l'attention des tokens déjà
+chaque token. Le cache KV, qui garde les clés et valeurs de l'attention des tokens déjà
 traités, évite de tout recalculer à chaque nouveau mot.
 
 On en déduit les leviers d'optimisation : raccourcir le prompt pour le TTFT ; pour le TPOT, lire moins
@@ -189,9 +192,9 @@ Qwen3.5-9B dense, BF16 & 62,9 & 110 (35\,\%) & 16,3 & 0,97 \\
 Qwen3.5-35B-A3B MoE, INT4 & 62,0 & 39 (13\,\%) & 12,5\footnotemark & 0,35 \\
 \bottomrule
 \end{tabular}
-\caption{Profileur PyTorch de vLLM, 1 utilisateur, $\sim$500 tokens de prompt (\code{python -m rag.roofline}).}
+\caption{Profileur PyTorch de vLLM, 1 utilisateur, $\sim$500 tokens de prompt (python -m rag.roofline).}
 \end{table}
-\footnotetext{Le profileur impose le mode \emph{eager} (sans CUDA graphs) ; en service normal, le MoE décode en 6,9~ms par token.}
+\footnotetext{Le profileur impose le mode eager (sans CUDA graphs) ; en service normal, le MoE décode en 6,9~ms par token.}
 
 Pour les deux modèles denses, la mesure colle à la théorie : le prefill se situe au-delà du point
 d'équilibre de l'A100 ($\sim$450 FLOP par octet lu, pour un seuil de 201) et le decode utilise
@@ -232,8 +235,8 @@ sont les mêmes sur les deux cartes.
 \subsection{L'effet du moteur de service}
 
 \arediger{transformers contre vLLM sur Qwen2.5-7B (decode 22,2 $\to$ 12,6 ms/token :
-PagedAttention, \emph{continuous batching}, CUDA graphs) ; vLLM, SGLang et llama.cpp sous
-charge (figure \code{debit\_charge.png}).}
+PagedAttention, continuous batching, CUDA graphs) ; vLLM, SGLang et llama.cpp sous
+charge (figure debit\_charge.png).}
 
 \subsection{Choisir le modèle : MoE, denses, et le cas Qwen4}
 
@@ -256,8 +259,8 @@ d'où le CPU la lit :
 \toprule
 Qwen4 INT4, llama.cpp, A100 & Engram lue sur disque & Engram chargée en RAM \\
 \midrule
-TTFT p50 / p95 & 899 / 1\,695 ms & \mev{242 / 316 ms} \\
-TPOT p50 & 25,7 ms & \mev{10,4 ms} \\
+TTFT p50 / p95 & 899 / 1\,695 ms & 242 / 316 ms \\
+TPOT p50 & 25,7 ms & 10,4 ms \\
 F1 & 68,2 & 68,2 \\
 \bottomrule
 \end{tabular}
@@ -266,7 +269,7 @@ F1 & 68,2 & 68,2 \\
 
 Par défaut, llama.cpp ne charge pas les tables de plus de 4~Gio et lit leurs lignes sur le
 disque, qui est ici un stockage réseau : c'est ce qui expliquait le TTFT élevé des premières
-mesures. Une fois le chargement en RAM forcé (\code{--lazy-mode off}),
+mesures. Une fois le chargement en RAM forcé (-{}-lazy-mode off),
 le TTFT est divisé par 3,7 pour des réponses identiques. Le GPU ne contient alors que 31,5~Go
 de poids.
 
@@ -280,7 +283,7 @@ L'index compressé IVF-PQ descend à 0,24~ms, mais perd 14 points de Recall@1 (0
 (cuVS, la bibliothèque GPU de NVIDIA, demande Python $\geq$ 3.12 : non testé.)
 
 \arediger{Top-k et cache de préfixe (B1), reranker (B3 : échec de bge-reranker, succès de
-MiniLM), embedding (B4), décodage spéculatif MTP (B2). Figure \code{topk\_compromis.png}.}
+MiniLM), embedding (B4), décodage spéculatif MTP (B2). Figure topk\_compromis.png.}
 
 % ---------------------------------------------------------------------------
 \section{Phase 2 : trois configurations par modèle, charge et profilage}
@@ -289,11 +292,11 @@ MiniLM), embedding (B4), décodage spéculatif MTP (B2). Figure \code{topk\_comp
 
 Pour chaque modèle : partir de la référence ($k=3$), changer un seul réglage à la fois, garder
 ceux qui gagnent, puis les combiner ; refuser toute config qui perd plus de 3 points de F1. On
-retient trois configs : \textbf{pro-TTFT}, \textbf{pro-TPOT} et \textbf{mid} (meilleur bout en
+retient trois configs : pro-TTFT, pro-TPOT et mid (meilleur bout en
 bout).
 
 \arediger{Les 26 configs de Qwen3.5 sur vLLM (palier de prefill entre $k=2$ et $k=3$, etc.).
-Figure \code{phase2\_pareto\_qwen35.png}.}
+Figure phase2\_pareto\_qwen35.png.}
 
 \subsection{Qwen4 sur llama.cpp}
 
@@ -305,9 +308,9 @@ Figure \code{phase2\_pareto\_qwen35.png}.}
 Réglage & TTFT perçu & TPOT & F1 & Ce qu'on en comprend \\
 \midrule
 Référence (3 passages) & 258 ms & 10,4 ms & 68,2 & \\
-Reranker MiniLM, 20 candidats $\to$ 1 & \mev{166 ms} & 10,4 ms & \mev{69,5} & prompt 2$\times$ plus court, et le passage gardé est plus souvent le bon \\
+Reranker MiniLM, 20 candidats $\to$ 1 & 166 ms & 10,4 ms & 69,5 & prompt 2$\times$ plus court, et le passage gardé est plus souvent le bon \\
 1 passage sans reranker & 145 ms & 10,2 ms & 60,5 & trop souvent le mauvais passage : refusé \\
-MTP, 3 tokens d'avance & 265 ms & \mev{7,2 ms} & 68,6 & le modèle devine plusieurs mots, vérifiés en une passe \\
+MTP, 3 tokens d'avance & 265 ms & 7,2 ms & 68,6 & le modèle devine plusieurs mots, vérifiés en une passe \\
 Flash attention coupée & 341 ms & 13,0 ms & 68,7 & elle vaut $\sim$25\,\% sur les deux \\
 Lot de prefill 1\,024 (au lieu de 512) & 214 ms & 10,4 ms & 68,4 & le prompt ($\sim$560 tokens) passe en un lot au lieu de deux \\
 Cache KV en 8 bits & 261 ms & 10,6 ms & 68,5 & inutile : prompts courts, petit cache \\
@@ -324,9 +327,9 @@ Cache KV en 8 bits & 261 ms & 10,6 ms & 68,5 & inutile : prompts courts, petit c
 Config & Réglages & TTFT perçu & TPOT & Bout en bout & F1 & Débit à 64 u. \\
 \midrule
 référence & $k=3$ & 258 ms & 10,4 ms & 340 ms & 68,2 & 188 tok/s \\
-pro-TTFT & reranker $\to$ 1, lot 1\,024 & \mev{152 ms} & 10,4 ms & 233 ms & 69,5 & \mev{327 tok/s} \\
-pro-TPOT & MTP 3 & 265 ms & \mev{7,2 ms} & 331 ms & 68,6 & 96 tok/s \\
-mid & reranker $\to$ 1, MTP 2 & 162 ms & 7,7 ms & \mev{221 ms} & 69,3 & 131 tok/s \\
+pro-TTFT & reranker $\to$ 1, lot 1\,024 & 152 ms & 10,4 ms & 233 ms & 69,5 & 327 tok/s \\
+pro-TPOT & MTP 3 & 265 ms & 7,2 ms & 331 ms & 68,6 & 96 tok/s \\
+mid & reranker $\to$ 1, MTP 2 & 162 ms & 7,7 ms & 221 ms & 69,3 & 131 tok/s \\
 \bottomrule
 \end{tabular}
 \caption{Qwen4, configurations retenues et tenue en charge.}
@@ -347,7 +350,7 @@ les requêtes.
 
 \subsection{Tenue en charge, profilage, partage de la mémoire GPU}
 
-\arediger{Tableau bilan 1 $\to$ 64 utilisateurs (figure \code{phase2\_charge\_configs.png}),
+\arediger{Tableau bilan 1 $\to$ 64 utilisateurs (figure phase2\_charge\_configs.png),
 profilage du MTP sous charge, carte des 40 Go de l'A100.}
 
 % ---------------------------------------------------------------------------
@@ -356,7 +359,7 @@ profilage du MTP sous charge, carte des 40 Go de l'A100.}
 \subsection{Formats de poids téléchargés}
 
 \arediger{BF16, FP8, GPTQ, AWQ sur Qwen3.5 ; FP8 sans gain sur Ampere (figure
-\code{phase2\_formats\_poids.png}).}
+phase2\_formats\_poids.png).}
 
 \subsection{Quantifier nous-mêmes : ce que fait vraiment l'INT4}
 
@@ -369,9 +372,9 @@ le decode est limité par la mémoire, il écrit plus vite.
 
 \paragraph{L'imatrix.} Certains poids comptent plus que d'autres : ceux qui multiplient de
 grandes valeurs d'entrée ont plus d'effet sur le résultat. On fait donc lire au modèle
-d'origine (BF16) 400 prompts de notre propre tâche (SQuAD \emph{train}, au format exact du
-pipeline : \code{rag/calib.py}), et \code{llama-imatrix} mesure la taille moyenne des entrées de
-chaque colonne de poids. \code{llama-quantize} choisit ensuite les échelles qui minimisent
+d'origine (BF16) 400 prompts de notre propre tâche (SQuAD train, au format exact du
+pipeline : rag/calib.py), et llama-imatrix mesure la taille moyenne des entrées de
+chaque colonne de poids. llama-quantize choisit ensuite les échelles qui minimisent
 l'erreur pondérée par cette importance. Il n'y a pas d'entraînement à cette étape : le modèle
 fait seulement de l'inférence, et aucun poids n'est modifié.
 
@@ -382,7 +385,7 @@ fait seulement de l'inférence, et aucun poids n'est modifié.
 Qwen4, Q4\_K\_M ($k=3$, 195 questions) & F1 & EM & TPOT \\
 \midrule
 Preset unsloth (calibré sur du texte générique) & 68,2 & 47,2 & 10,4 ms \\
-\mev{Maison, avec notre imatrix SQuAD} & \mev{69,8} & \mev{49,2} & 9,7 ms \\
+Maison, avec notre imatrix SQuAD & 69,8 & 49,2 & 9,7 ms \\
 Maison, arrondi naïf & 64,5 & 43,6 & 9,3 ms \\
 \bottomrule
 \end{tabular}
@@ -396,7 +399,7 @@ le bruit : on retient surtout qu'elle fait au moins aussi bien.
 
 \arediger{Côté Qwen3.5 : W4A16 naïf contre GPTQ calibré sur les mêmes prompts (llm-compressor).
 GPTQ est l'équivalent de l'imatrix, en plus poussé : après avoir arrondi une colonne de poids,
-il corrige les suivantes pour compenser l'erreur. Figure \code{phase3\_quant\_maison.png}.}
+il corrige les suivantes pour compenser l'erreur. Figure phase3\_quant\_maison.png.}
 
 \paragraph{Ce qu'on comprend en croisant les deux modèles.} Sur Qwen3.5, l'arrondi naïf ne coûte
 presque rien (F1 78,4 contre 79,5) ; sur Qwen4, il coûte 5 points. La différence : côté Qwen3.5,
@@ -407,7 +410,7 @@ l'attention. Cette hypothèse reste à confirmer par une expérience dédiée.
 
 \subsection{Fine-tuning LoRA : spécialiser sans tout réentraîner}
 
-\paragraph{Le principe de LoRA.} Réentraîner les 35 milliards de poids du modèle est hors de portée de nos moyens de calcul. Avec \textbf{LoRA},
+\paragraph{Le principe de LoRA.} Réentraîner les 35 milliards de poids du modèle est hors de portée de nos moyens de calcul. Avec LoRA,
 on gèle tous les poids $W$ et on ajoute, à côté de certaines matrices, deux petites matrices $A$
 et $B$ de rang $r=16$ : la couche calcule
 \[ y = Wx + \tfrac{\alpha}{r}\,BAx \qquad (\alpha = 32), \]
@@ -416,26 +419,26 @@ uniquement sur l'attention (100 matrices). L'objectif est d'apprendre au modèle
 le contexte et sous quelle forme répondre, sans lui ajouter de connaissances : celles-ci sont
 principalement stockées dans les experts, qui restent gelés.
 
-\paragraph{Les données.} 1\,000 questions de SQuAD \emph{train}, au format exact du pipeline : le
+\paragraph{Les données.} 1\,000 questions de SQuAD train, au format exact du pipeline : le
 bon passage mélangé à deux passages tirés au hasard, comme un top-3 FAISS. La perte n'est
 calculée que sur les tokens de la réponse.
 
 \paragraph{Pourquoi pas QLoRA} (modèle chargé en 4 bits pour économiser la mémoire). Dans Qwen4,
 les 256 experts de chaque couche sont stockés en un seul tenseur 3D, que bitsandbytes ne sait
 pas compresser : $\sim$90\,\% des poids resteraient en BF16. Le LoRA a donc été appliqué au
-modèle BF16, réparti \emph{à la main} : couches 0 à 19 sur un A100, 20 à 39 sur l'autre (32,7 et
+modèle BF16, réparti à la main : couches 0 à 19 sur un A100, 20 à 39 sur l'autre (32,7 et
 32,6~Gio), la table Engram (41~Go) en RAM.
 
 \paragraph{La mise au point.} Trois essais ont échoué avant le run final (détails dans
-\code{docs/JOURNAL.md}) :
+docs/JOURNAL.md) :
 \begin{itemize}
   \item la configuration de Qwen4 numérote ses couches à partir de 1 : notre règle « Engram en
     RAM » visait la mauvaise couche, et la table (38~Gio d'un bloc) partait sur le GPU ;
-  \item pour la bibliothèque accelerate, placer un poids sur « cpu » veut dire \emph{stocké en RAM
-    mais calculé sur GPU} : elle le remplace par une coquille vide et le recopie à chaque
+  \item pour la bibliothèque accelerate, placer un poids sur « cpu » veut dire stocké en RAM
+    mais calculé sur GPU : elle le remplace par une coquille vide et le recopie à chaque
     passage. La bonne solution, reprise de transformers, est de ne pas placer la table du tout :
     la couche lui envoie elle-même les numéros de mots et récupère le résultat ;
-  \item les modules logiciels du cluster vivent dans deux arborescences, et \code{module purge}
+  \item les modules logiciels du cluster vivent dans deux arborescences, et module purge
     n'en décharge qu'une : la quantification finale ne trouvait plus ses outils.
 \end{itemize}
 
@@ -450,11 +453,11 @@ poids d'origine, conversion au format GGUF, puis quantification INT4 avec notre 
 Qwen4, notre INT4 & F1 & EM & Réponse moyenne & Bout en bout \\
 \midrule
 sans fine-tuning, $k=3$ & 69,8 & 49,2 & 7,8 mots & 349 ms \\
-\mev{avec LoRA}, $k=3$ & \mev{81,6} & \mev{74,9} & \mev{2,7 mots} & \mev{291 ms} \\
-avec LoRA, config mid & \mev{82,7} & 77,4 & -- & \mev{197 ms} \\
+avec LoRA, $k=3$ & 81,6 & 74,9 & 2,7 mots & 291 ms \\
+avec LoRA, config mid & 82,7 & 77,4 & -- & 197 ms \\
 \bottomrule
 \end{tabular}
-\caption{Fine-tuning LoRA de Qwen4 (195 questions de \emph{validation}, d'articles absents de l'entraînement).}
+\caption{Fine-tuning LoRA de Qwen4 (195 questions de validation, d'articles absents de l'entraînement).}
 \end{table}
 
 La comparaison des réponses une à une montre que le gain provient surtout de la forme. Avant le
@@ -479,9 +482,9 @@ Enfin, la courbe de perte s'est révélée peu informative : bruitée (moyenne s
 déjà basse dès le début, elle ne permettait pas de juger l'apprentissage. Seule l'évaluation sur
 le jeu de validation a permis de conclure.
 
-\arediger{Fine-tuning de Qwen3.5 (fusion directe dans le modèle INT4, \code{--enable-lora}
+\arediger{Fine-tuning de Qwen3.5 (fusion directe dans le modèle INT4, -{}-enable-lora
 incompatible avec Marlin, gain plus faible car Qwen3.5 était déjà concis, abstention). Figure
-\code{phase3\_lora\_qwen35.png}.}
+phase3\_lora\_qwen35.png.}
 
 \subsection{Bilan après la phase 3}
 
@@ -493,7 +496,7 @@ incompatible avec Marlin, gain plus faible car Qwen3.5 était déjà concis, abs
 Modèle, moteur & Meilleure config + LoRA & F1 & EM & Bout en bout p50 & Matériel \\
 \midrule
 Qwen4, llama.cpp & mid (reranker $\to$ 1, MTP 2) & 82,7 & 77,4 & 197 ms & 1 A100 \\
-\mev{Qwen3.5, vLLM} & large-rr5-k1 & \mev{85,8} & \mev{80,0} & \mev{103 ms} & 1 A100 \\
+Qwen3.5, vLLM & large-rr5-k1 & 85,8 & 80,0 & 103 ms & 1 A100 \\
 \bottomrule
 \end{tabular}
 \caption{Meilleures configurations après quantification maison et fine-tuning.}
@@ -536,10 +539,10 @@ non mesurée ; cuVS non testé.
 \appendix
 \section{Reproduire les résultats}
 
-Toutes les commandes sont dans le \code{README.md} du dépôt. Exemples :
-\code{slurm/run\_qwen4\_configs.sh} (phase 2, Qwen4) ; \code{slurm/quantize\_qwen4.slurm} puis
-\code{slurm/run\_qwen4\_quant.sh} (quantification maison) ; \code{slurm/finetune.slurm} puis
-\code{slurm/run\_qwen4\_lora.sh} (fine-tuning et mesure) ;
-\code{python -m rag.configs <résultats.jsonl> --ref <tag>} (tableaux comparatifs).
+Toutes les commandes sont dans le README.md du dépôt. Exemples :
+slurm/run\_qwen4\_configs.sh (phase 2, Qwen4) ; slurm/quantize\_qwen4.slurm puis
+slurm/run\_qwen4\_quant.sh (quantification maison) ; slurm/finetune.slurm puis
+slurm/run\_qwen4\_lora.sh (fine-tuning et mesure) ;
+python -m rag.configs <résultats.jsonl> -{}-ref <tag> (tableaux comparatifs).
 
 \end{document}
