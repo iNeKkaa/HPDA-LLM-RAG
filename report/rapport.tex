@@ -490,7 +490,7 @@ mid & reranker $\to$ 1, MTP 2 & 162 ms & 7,7 ms & 221 ms & 69,3 & 131 tok/s \\
 \end{table}
 
 Le reranker est le réglage qui réduit le plus le TTFT. Trier 20 candidats coûte 14~ms, mais le
-prompt raccourci fait gagner environ 90~ms de prefill. Ce gain de vitesse ne se fait pas au
+prompt raccourci fait gagner environ 90~ms au total. Ce gain de vitesse ne se fait pas au
 détriment de la qualité : le F1 augmente légèrement, car le passage retenu par le reranker est
 plus souvent le bon que celui classé premier par FAISS.
 
@@ -537,7 +537,7 @@ La configuration mid (rr5-k1) domine nettement dès qu'il y a plusieurs utilisat
 au prompt court, elle atteint 1\,503~tok/s à 64 utilisateurs ($+78\,\%$ face à la
 référence), reste sous la cible de 50~ms de TPOT (35,7~ms) et garde un TTFT p99 sous la
 seconde jusqu'à 32 utilisateurs (664~ms). À l'inverse, le MTP s'effondre sous charge : le
-débit tombe à 651~tok/s et le TTFT p99 grimpe à 4,6~s.
+débit tombe à 651~tok/s et le TTFT p99 grimpe à 4,6~s à 64 utilisateurs.
 
 Le profileur PyTorch de vLLM (results/profiling/kernels.jsonl) explique ce comportement.
 Sur 5 requêtes RAG réelles à faible charge, MTP-3 augmente légèrement le temps GPU de
@@ -826,7 +826,7 @@ Qwen3.5, vLLM & large-rr5-k1 & 85,8 & 80,0 & 103 ms & 1 A100 \\
 \end{table}
 
 Qwen3.5 sur vLLM reste devant (+3,1 F1, environ 2$\times$ plus rapide). D'après nos mesures,
-l'écart de vitesse vient surtout du moteur (section 5.2) et l'écart de qualité, du modèle. Avec
+l'écart de vitesse vient surtout du moteur (section 4.1) et l'écart de qualité, du modèle. Avec
 un seul utilisateur, les deux respectent largement les cibles. Sous charge, c'est le moteur qui
 fait la différence : à 64 utilisateurs, Qwen4 sur llama.cpp dépasse les 50~ms de TPOT (175~ms
 en pro-TTFT), tandis que Qwen3.5 sur vLLM reste en dessous (35,7~ms en mid).
@@ -883,8 +883,8 @@ Pour un assistant interactif sur une seule A100, nous recommandons Qwen3.5-35B-A
 passage et un adaptateur LoRA fusionné :
 \begin{itemize}
   \item faible charge (1 à 4 utilisateurs) : large-rr5-k1 + LoRA pour la meilleure
-    qualité (F1 85,8, EM 80,0, 103~ms de bout en bout), k2 + LoRA pour un TTFT
-    minimal sans reranker (96~ms), ou rr10-k1-mtp3 si l'on privilégie un TPOT
+    qualité (F1 85,8, EM 80,0, 103~ms de bout en bout), k2 + LoRA pour la réponse la plus
+    rapide sans reranker (96~ms de bout en bout), ou rr10-k1-mtp3 si l'on privilégie un TPOT
     minimal (4,4~ms/token) ;
   \item forte charge (16 à 64 utilisateurs) : rr5-k1 sans MTP (1\,503~tok/s et
     TPOT 35,7~ms à 64 utilisateurs, TTFT p99 à 664~ms à 32 utilisateurs).
