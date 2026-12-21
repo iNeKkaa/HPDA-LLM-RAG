@@ -512,6 +512,7 @@ de prompt représentatives de chaque réglage (700 tokens pour la référence, 4
 \begin{table}[H]
 \centering
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
 Modèle et config & 1 u. (tok/s) & 16 u. (tok/s) & 32 u. (TTFT p99) & 64 u. (tok/s) & TPOT à 64 u. \\
@@ -522,7 +523,7 @@ Qwen3.5 mid (rr5-k1) & 120 & 895 & 1\,238 (664 ms) & 1\,503 & 35,7 ms \\
 Qwen3.5 pro-TPOT (MTP-3) & 77 & 490 & 643 (1\,386 ms) & 651 & 38,3 ms \\
 Qwen4 pro-TTFT (llama.cpp) & 87 & 282 & 308 (3\,210 ms) & 327 & 175,1 ms \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Tenue en charge de 1 à 64 utilisateurs (médiane de 3 runs, A100).}
 \end{table}
 
@@ -562,6 +563,7 @@ trois configurations finales (k2, rr5-k1 et large-rr5-k1).
 \begin{table}[H]
 \centering
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 Format (GPU) & k2 (TTFT / F1) & rr5-k1 (TTFT / F1) & large-rr5-k1 (TTFT / F1) & TPOT \\
@@ -572,7 +574,7 @@ FP8 W8A16 (2 A100) & 67,9 ms / 74,6 & 74,9 ms / 80,2 & 80,9 ms / 82,6 & 6,2--6,3
 BF16 pur (2 A100) & 126,4 ms / 74,8 & 139,2 ms / 79,9 & mémoire insuffisante & 6,4--6,5 ms \\
 INT8 W8A8 (2 A100) & \multicolumn{4}{c}{incompatible avec vLLM 0.19.1 (CUDA 12.8)} \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Formats de poids comparés sur Qwen3.5-35B-A3B (vLLM 0.19.1, A100 40~Go).}
 \end{table}
 
@@ -647,6 +649,7 @@ $H = 2X^{\mathsf{T}}X$.
 \begin{table}[H]
 \centering
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 Config (1 A100, vLLM) & Preset Qwen (F1 / p95) & RTN naïf (F1 / p95) & GPTQ SQuAD (F1 / p95) & EM GPTQ \\
@@ -656,7 +659,7 @@ k2 (pro-TTFT) & 75,1 / 226,5 ms & 74,4 / 226,8 ms & 74,8 / 215,9 ms & 64,1 \\
 rr5-k1 (mid) & 81,1 / 214,5 ms & 80,5 / 212,3 ms & 80,4 / 203,7 ms & 70,3 \\
 large-rr5-k1 & 82,8 / 210,4 ms & 83,1 / 203,3 ms & 82,8 / 195,2 ms & 71,8 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Quantification INT4 maison de Qwen3.5-35B-A3B (195 questions, TPOT identique à 6,8--6,9~ms).}
 \end{table}
 
@@ -772,6 +775,7 @@ en conservant 100\,\% de la vitesse Marlin.
 \begin{table}[H]
 \centering
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 Qwen3.5 gptq-squad (1 A100) & EM avant $\to$ après & F1 avant $\to$ après & e2e p50 / p95 & Tokens \\
@@ -781,7 +785,7 @@ k2 (pro-TTFT) & 64,1 $\to$ 73,8 & 74,8 $\to$ 78,6 & 95,9 / 163,7 ms & 7,70 $\to$
 rr5-k1 (mid) & 70,3 $\to$ 78,5 & 80,4 $\to$ 84,3 & 97,1 / 159,1 ms & 7,26 $\to$ 5,66 \\
 large-rr5-k1 & 71,8 $\to$ 80,0 & 82,8 $\to$ 85,8 & 103,2 / 159,8 ms & 6,98 $\to$ 5,55 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Fine-tuning LoRA de Qwen3.5 fusionné directement dans gptq-squad (195 questions, TPOT inchangé à 6,79--6,87~ms).}
 \end{table}
 
@@ -835,6 +839,7 @@ vitesse à 1 et à 64 utilisateurs (avant fine-tuning, quantification preset).
 \begin{table}[H]
 \centering
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
 \toprule
 Modèle & Config & F1 & TTFT perçu (1 u.) & Débit à 64 u. & TPOT à 64 u. \\
@@ -849,7 +854,7 @@ Qwen4, llama.cpp & référence ($k=3$) & 68,2 & 258 ms & 188 tok/s & -- \\
  & pro-TPOT (MTP-3) & 68,6 & 265 ms & 96 tok/s & -- \\
  & mid (rr20-k1, MTP-2) & 69,3 & 162 ms & 131 tok/s & -- \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Qualité et débit des configurations retenues (195 questions ; charge : médiane de 3 runs).}
 \end{table}
 
