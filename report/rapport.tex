@@ -102,6 +102,17 @@ Qualité & Recall@k, EM, F1 & au moins égaux : optimiser sans dégrader \\
 \caption{Objectifs mesurables, fixés au départ.}
 \end{table}
 
+Ces métriques suivent le scénario visé. Le TTFT perçu inclut l'embedding, la recherche et le
+reranking, car l'utilisateur attend toute la chaîne avant de voir le premier mot, pas seulement
+le LLM. Nous suivons le p95 plutôt que la moyenne : quelques requêtes très lentes suffisent à
+dégrader l'impression laissée par un service. La cible de 50~ms de TPOT correspond à 20 tokens
+par seconde, soit nettement plus que la vitesse de lecture d'un humain (quelques mots par
+seconde) : au-delà, aller plus vite ne change rien pour le lecteur. Le débit à 1, 16, 32 et
+64 utilisateurs mesure ce que coûte le service quand il est partagé. Pour la qualité, le
+Recall@k isole les erreurs de la recherche (le bon passage n'a pas été transmis), tandis que
+l'EM et le F1, les métriques standard de SQuAD, mesurent la réponse elle-même : l'EM exige la
+réponse exacte, le F1 accorde un crédit partiel quand les mots se recouvrent.
+
 Le projet s'est déroulé en trois phases : (1) explorer les modèles, moteurs et briques
 du RAG autour d'une référence ; (2) chercher méthodiquement trois configurations par
 modèle (meilleur TTFT, meilleur TPOT, compromis) et les tester sous charge ; (3) quantifier nous-mêmes les modèles en INT4 puis les spécialiser par
@@ -296,11 +307,11 @@ seulement 8 sont activés à chaque token plus un expert partagé ($\sim$3 milli
 paramètres actifs). Il tient en $\sim$21~Go en INT4 sur une seule A100 et offre à la fois le
 meilleur F1 (78,5) et la meilleure vitesse à 1 utilisateur (6,9~ms/token).
 
-À forte charge, cet avantage s'estompe face à un petit modèle dense : à 64 utilisateurs
-simultanés, presque tous les experts sont activés dans le même lot. À format INT4 égal,
-Qwen2.5-7B décode même un peu plus vite à 1 utilisateur (5,7 contre 6,9~ms/token), mais
-Qwen3.5-35B-A3B garde environ 6 points de F1 d'avance. On a donc gardé ce modèle pour la
-suite côté vLLM.
+À forte charge, cet avantage s'estompe : à 64 utilisateurs simultanés, presque tous les experts
+sont activés dans le même lot. Par ailleurs, à format INT4 égal, le petit modèle dense
+Qwen2.5-7B décode un peu plus vite que le MoE dès 1 utilisateur (5,7 contre 6,9~ms/token).
+Qwen3.5-35B-A3B garde cependant environ 6 points de F1 d'avance, ce qui nous a fait le retenir
+pour la suite côté vLLM.
 
 Qwen4-35B-A3B, qui nous a été suggéré, a une architecture atypique. Il n'existe pas en
 INT4 officiel, et seul llama.cpp sait l'exécuter sur FT3 : vLLM et SGLang demanderaient des
@@ -343,7 +354,7 @@ L'index compressé IVF-PQ descend à 0,24~ms, mais perd 14 points de Recall@1 (0
 La bibliothèque GPU de NVIDIA, cuVS, n'a pas été testée : elle demande Python 3.12 ou plus,
 alors que notre environnement est en 3.10.
 
-\textbf{Nombre de passages ($k$) et cache de préfixe.} On a testé $k=1, 3, 5$ et $10$ sur
+Pour le nombre de passages transmis au LLM, nous avons testé $k=1, 3, 5$ et $10$ sur
 Qwen3.5-35B-A3B INT4 et Qwen2.5-7B BF16. Envoyer un seul passage réduit le TTFT LLM de
 98 à 55~ms sur le MoE, mais le Recall tombe à 0,713 et le F1 chute de 78,5 à 68,2 (hors
 garde-fou). À l'inverse, passer à $k=5$ ou $k=10$ améliore le Recall (0,908 puis 0,923),
@@ -358,7 +369,9 @@ l'autre, car les passages changent à chaque fois.
 \caption{Compromis entre le nombre de passages $k$, le Recall@k, le F1 et le TTFT perçu (phase 1).}
 \end{figure}
 
-\textbf{Reranker.} Contrairement à FAISS, un reranker va crée des paires entre la question et chaque passage, ce qui lui permet de mieux juger leur lien. Nous avons d'abord testé
+Contrairement à FAISS, qui compare deux vecteurs calculés séparément, un reranker lit ensemble
+la question et chaque passage candidat, ce qui lui permet de mieux juger leur lien. Nous avons
+d'abord testé
 bge-reranker-base sur 10, 20 et 50 candidats : sur SQuAD, il a systématiquement dégradé le
 classement (Recall@3 de 0,872 à 0,646 et F1 de 78,4 à 60,6 sur 50 candidats). Le défaut a
 été confirmé en FP32 et sur CPU : il s'agit d'un décalage entre ses données d'entraînement
@@ -368,14 +381,14 @@ bien : avec 10, 20 ou 50 candidats triés en 10, 14 ou 30~ms, le Recall@3 attein
 Qwen3-Reranker (0,6B et 4B) sont trop lents pour notre cible de TTFT (environ 120 à
 495~ms).
 
-\textbf{Embedding.} Sur Qwen3.5 ($k=3$), remplacer bge-small par bge-base ne change presque
+Pour l'embedding, sur Qwen3.5 ($k=3$), remplacer bge-small par bge-base ne change presque
 rien (Recall@3 0,851, F1 78,2). Passer à bge-large (335~M paramètres) coûte $\sim$5~ms de
 plus à l'encodage (18,4 contre 13,5~ms), mais monte le Recall@3 à 0,897 et le F1 à 82,2.
 On note aussi que la cohabitation avec vLLM sur le même GPU ralentit l'embedding :
 bge-small passe de 8,7~ms seul (avec transformers) à $\sim$13,5~ms quand il partage la
 carte avec vLLM.
 
-\textbf{Décodage spéculatif (MTP).} Qwen3.5 intègre une tête MTP capable de proposer
+Enfin, pour le décodage spéculatif, Qwen3.5 intègre une tête MTP capable de proposer
 plusieurs tokens d'avance, vérifiés ensuite en une seule passe. Avec 1 token proposé, le
 TPOT descend de 6,9 à 5,9~ms ; avec 3 tokens (MTP-3), il tombe à 4,5~ms ($-35\,\%$) pour
 un F1 inchangé (78,3), au prix d'environ 10~ms de plus sur le TTFT LLM (109 contre 98~ms).
@@ -394,7 +407,7 @@ TPOT) et mid (meilleur temps de bout en bout).
 
 Nous avons testé 26 configurations sur Qwen3.5-35B-A3B INT4 en trois étapes : d'abord un
 réglage à la fois (10 configs), puis les combinaisons des réglages utiles (10 configs),
-enfin un affinage fin autour du meilleur compromis (6 configs).
+enfin un affinage autour du meilleur compromis (6 configs).
 
 Dès la première étape, deux résultats ressortent nettement. D'une part, le prefill du MoE
 présente un palier brutal entre $k=2$ et $k=3$ : il reste à 54,4~ms pour 401 tokens ($k=2$),
@@ -814,6 +827,47 @@ un seul utilisateur, les deux respectent largement les cibles. Sous charge, c'es
 fait la différence : à 64 utilisateurs, Qwen4 sur llama.cpp dépasse les 50~ms de TPOT (175~ms
 en pro-TTFT), tandis que Qwen3.5 sur vLLM reste en dessous (35,7~ms en mid).
 
+\subsection{Synthèse : compromis entre qualité et débit}
+
+Le tableau suivant rassemble, pour chaque configuration retenue en phase 2, la qualité et la
+vitesse à 1 et à 64 utilisateurs (avant fine-tuning, quantification preset).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+Modèle & Config & F1 & TTFT perçu (1 u.) & Débit à 64 u. & TPOT à 64 u. \\
+\midrule
+Qwen3.5, vLLM & référence ($k=3$) & 77,9 & 112 ms & 846 tok/s & 68,5 ms \\
+ & pro-TTFT ($k=2$) & 75,5 & 68 ms & 1\,188 tok/s & 46,6 ms \\
+ & mid (rr5-k1) & 80,4 & 75 ms & 1\,503 tok/s & 35,7 ms \\
+ & pro-TPOT (rr10-k1, MTP-3) & 81,0 & 86 ms & 651 tok/s & 38,3 ms \\
+\midrule
+Qwen4, llama.cpp & référence ($k=3$) & 68,2 & 258 ms & 188 tok/s & -- \\
+ & pro-TTFT (rr20-k1, lot 1\,024) & 69,5 & 152 ms & 327 tok/s & 175,1 ms \\
+ & pro-TPOT (MTP-3) & 68,6 & 265 ms & 96 tok/s & -- \\
+ & mid (rr20-k1, MTP-2) & 69,3 & 162 ms & 131 tok/s & -- \\
+\bottomrule
+\end{tabular}
+\caption{Qualité et débit des configurations retenues (195 questions ; charge : médiane de 3 runs).}
+\end{table}
+
+Trois situations se dégagent. Réduire le nombre de passages sans reranker ($k=2$) est un vrai
+compromis : le TTFT baisse de 39\,\% et le débit à 64 utilisateurs augmente de 40\,\%, au prix
+de 2,4 points de F1. Le décodage spéculatif MTP échange au contraire du débit contre la
+réactivité individuelle : il fait baisser le TPOT à faible charge, mais divise le débit à
+64 utilisateurs par plus de deux par rapport à la configuration mid, car la vérification des
+tokens proposés occupe le GPU. Enfin, le reranker qui ne garde qu'un passage n'impose aucun
+compromis : en raccourcissant le prompt tout en choisissant mieux le passage, il améliore à la
+fois le F1, le TTFT et le débit, sur les deux modèles.
+
+Les techniques de la phase 3 suivent la même logique. La quantification INT4 calibrée garde la
+qualité du BF16 tout en divisant par deux le nombre de GPU nécessaires (une A100 au lieu de
+deux), ce qui est aussi le levier le plus direct sur la consommation, même si nous ne l'avons
+pas mesurée. Le fine-tuning LoRA améliore à la fois la qualité et la latence, puisque les
+réponses deviennent plus courtes ; son coût est ailleurs, dans la perte de l'abstention.
+
 % ---------------------------------------------------------------------------
 \section{Conclusion}
 
@@ -823,11 +877,11 @@ Pour un assistant interactif sur une seule A100, nous recommandons Qwen3.5-35B-A
 (GPTQ calibré sur la tâche) servi par vLLM, avec un reranker MiniLM qui n'envoie qu'un seul
 passage et un adaptateur LoRA fusionné :
 \begin{itemize}
-  \item faible charge (1 à 4 utilisateurs) : \textit{large-rr5-k1 + LoRA} pour la meilleure
-    qualité (F1 85,8, EM 80,0, 103~ms de bout en bout), \textit{k2 + LoRA} pour un TTFT
-    minimal sans reranker (96~ms), ou \textit{rr10-k1-mtp3} si l'on privilégie un TPOT
+  \item faible charge (1 à 4 utilisateurs) : large-rr5-k1 + LoRA pour la meilleure
+    qualité (F1 85,8, EM 80,0, 103~ms de bout en bout), k2 + LoRA pour un TTFT
+    minimal sans reranker (96~ms), ou rr10-k1-mtp3 si l'on privilégie un TPOT
     minimal (4,4~ms/token) ;
-  \item forte charge (16 à 64 utilisateurs) : \textit{rr5-k1} sans MTP (1\,503~tok/s et
+  \item forte charge (16 à 64 utilisateurs) : rr5-k1 sans MTP (1\,503~tok/s et
     TPOT 35,7~ms à 64 utilisateurs, TTFT p99 à 664~ms à 32 utilisateurs).
 \end{itemize}
 
